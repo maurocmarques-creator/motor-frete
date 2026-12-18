@@ -1,4 +1,4 @@
-/*! Motor de Frete v1.8.1 — PortoEx — gerado em 18/12/2026 13:05 por build.py (nao editar: mude src/ e rode o build) */
+/*! Motor de Frete v1.8.2 — PortoEx — gerado em 18/12/2026 13:09 por build.py (nao editar: mude src/ e rode o build) */
 (function () {
 'use strict';
 
@@ -6,7 +6,7 @@
 // nucleo.js — Motor de Frete: configuracao, banco (Supabase), permissao e utilidades.
 // Primeiro arquivo do pacote; os demais usam estas funcoes/variaveis globais.
 
-const MF = { cfg: {}, versao: '1.8.1', build: '18/12/2026 13:05', linhasCache: null };
+const MF = { cfg: {}, versao: '1.8.2', build: '18/12/2026 13:09', linhasCache: null };
 // Endereco deste script (dist/motor-frete.js): arquivos de apoio, como cidaten-trechos.json, ficam na mesma pasta.
 const MF_SCRIPT_URL = (document.currentScript && document.currentScript.src) || '';
 
@@ -3946,9 +3946,9 @@ function dtDreLinhas(Q) {
 function dtTabelaDre(rs, Q, cls) {
   const R = 'text-align:right', th = rot => `<th style="${R}">${rot}</th><th style="${R}">%</th>`;
   const val = (x, k) => x[k], fmtV = v => (v < 0 ? '−' : '') + ancFmt(Math.abs(v), 2);
-  let h = `<table class="anc-compacta ${cls || ''}"><thead><tr><th>Campo</th><th>Fórmula</th><th colspan="2" style="${R};border-left:1px solid #fff">Hoje (ICMS + PIS/COFINS)</th><th colspan="2" style="${R};border-left:1px solid #fff">Nova tributação · tabela atual</th><th colspan="2" style="${R};border-left:1px solid #fff">Nova tributação · com reajuste</th></tr></thead><tbody>`;
+  let h = `<table class="anc-compacta ${cls || ''}"><thead><tr><th>Campo</th><th>Fórmula</th><th colspan="2" style="${R};border-left:1px solid #fff">Hoje (ICMS + PIS/COFINS)</th><th colspan="2" style="${R};border-left:1px solid #fff">Nova tributação · com reajuste</th></tr></thead><tbody>`;
   dtDreLinhas(Q).forEach(l => {
-    if (l.sec) { h += `<tr><td colspan="8" style="background:#eaf0fb;color:#1e3a8a;font-weight:700;text-transform:uppercase;font-size:.72rem;letter-spacing:.4px">${l.sec}</td></tr>`; return; }
+    if (l.sec) { h += `<tr><td colspan="6" style="background:#eaf0fb;color:#1e3a8a;font-weight:700;text-transform:uppercase;font-size:.72rem;letter-spacing:.4px">${l.sec}</td></tr>`; return; }
     const cel = (r, i) => {
       let t, p = '';
       if (l.razao) { t = r[l.razao[1]] ? ancFmt(r[l.razao[0]] / r[l.razao[1]] * 100, 2) + '%' : '—'; }
@@ -4010,15 +4010,15 @@ function dtRender() {
   const H = dtSomar('h'), A = dtSomar('a'), B = dtSomar('b');
   const mg = (x, k) => x.fat ? x[k] / x.fat : 0, R = 'text-align:right';
   const dif = (v, ref) => { const d = v - ref; return `<span style="color:${d >= 0 ? '#15803d' : '#dc2626'};font-weight:700">${d >= 0 ? '+' : '−'}${ancFmt(Math.abs(d), 0)}</span>`; };
-  const card = (tit, x, ref, cor) => `<div class="aud-card" style="min-width:230px"><div class="aud-card-rot">${tit}</div><div class="aud-card-val" style="color:${cor}">${ancFmt(x.pre, 0)}</div><div style="font-size:.74rem;color:#475569">margem ${ancFmt(mg(x, 'pre') * 100, 2)}% do faturamento${ref ? ' · ' + dif(x.pre, ref.pre) + ' vs ' + ref.nome : ''}</div></div>`;
+  const card = (tit, x, ref, cor) => `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;min-width:0"><div style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.3px">${tit}</div><div style="font-size:1.6rem;font-weight:800;color:${cor};margin:2px 0">${ancFmt(x.pre, 0)}</div><div style="font-size:.74rem;color:#475569">margem ${ancFmt(mg(x, 'pre') * 100, 2)}% do faturamento${ref ? '<br>' : ''}${ref ? dif(x.pre, ref.pre) + ' vs ' + ref.nome : ''}</div></div>`;
   const aviso = !t ? '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:8px;padding:8px 12px;font-size:.8rem;color:#9a3412;margin-bottom:10px">Nenhuma tabela do cliente carregada: o cenário <b>com reajuste</b> sai igual ao da tabela atual. Importe a tabela na aba <b>Reajuste de tabela</b> (ou abra uma análise salva) e informe o reajuste.</div>' : '';
   const nMod = _dtLinhas.filter(x => Math.abs(x.F1 - x.F0) > 0.004).length;
   let h = aviso + `<div style="font-size:.8rem;color:#475569;margin-bottom:8px"><b>${n}</b> CT-e no cálculo${semFrete ? ` (${semFrete} sem valor de frete ficaram de fora)` : ''} · ${t ? `reajuste aplicado em <b>${nMod}</b> CT-e (os que conferem com a tabela “${cadEsc(t.nome)}”)` : 'sem reajuste'} · filtros de mês, cliente, base, trecho e minutas desmarcadas: os da Análise de custo.</div>
-    <div class="aud-resumo" style="margin-bottom:12px">${card('Hoje — resultado antes do IRPJ+CSLL', H, null, '#1e293b')}${card('Nova tributação · tabela atual', A, { pre: H.pre, nome: 'hoje' }, A.pre >= 0 ? '#15803d' : '#dc2626')}${card('Nova tributação · com reajuste', B, { pre: A.pre, nome: 'tabela atual' }, B.pre >= 0 ? '#15803d' : '#dc2626')}</div>`;
-  h += `<div class="table-card" style="margin-bottom:12px;overflow-x:auto"><h3 style="margin-bottom:8px">DRE do conjunto filtrado (${n} CT-e)</h3>${dtTabelaDre([H, A, B], Q)}
-    <div style="font-size:.72rem;color:#64748b;margin-top:6px">“Hoje” = ICMS + PIS/COFINS, sem IBS/CBS, como nos CT-e da tela 147. Nas duas colunas da nova tributação valem os parâmetros acima. O reajuste só altera o frete dos CT-e que conferem com a tabela do cliente.</div></div>`;
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:12px">${card('Hoje — resultado antes do IRPJ+CSLL', H, null, '#1e293b')}${card('Nova tributação · com reajuste', B, { pre: H.pre, nome: 'hoje' }, B.pre >= 0 ? '#15803d' : '#dc2626')}</div>`;
+  h += `<div class="table-card" style="margin-bottom:12px;overflow-x:auto"><h3 style="margin-bottom:8px">DRE do conjunto filtrado (${n} CT-e)</h3>${dtTabelaDre([H, B], Q)}
+    <div style="font-size:.72rem;color:#64748b;margin-top:6px">“Hoje” = ICMS + PIS/COFINS, sem IBS/CBS, como nos CT-e da tela 147. Na coluna da nova tributação valem os parâmetros acima. O reajuste só altera o frete dos CT-e que conferem com a tabela do cliente.</div></div>`;
   h += `<div class="table-card" style="overflow-x:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px"><h3 style="margin:0">Linha a linha — clique no CT-e para abrir o DRE</h3>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.78rem"><label>Ordenar <select id="dt-ord" onchange="ancDtOrd()"><option value="resAsc">Pior resultado (com reajuste)</option><option value="resDesc">Melhor resultado (com reajuste)</option><option value="efeito">Maior perda pela nova tributação</option><option value="fat">Maior faturamento</option></select></label>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.78rem"><label>Ordenar <select id="dt-ord" onchange="ancDtOrd()"><option value="resAsc">Pior resultado (com reajuste)</option><option value="resDesc">Melhor resultado (com reajuste)</option><option value="efeito">Maior perda pela nova tributação e reajuste</option><option value="fat">Maior faturamento</option></select></label>
     <button class="cad-btn" type="button" style="background:var(--green);padding:5px 10px;font-size:.76rem" onclick="ancDtCsv()">📥 Exportar CSV</button></div></div>
     <div id="dt-pager" style="display:flex;gap:10px;align-items:center;margin-bottom:6px;font-size:.78rem"></div><div id="dt-lista"></div></div>`;
   box.innerHTML = h;
@@ -4026,7 +4026,7 @@ function dtRender() {
 }
 function dtOrdenar() {
   const o = (document.getElementById('dt-ord') || {}).value || 'resAsc';
-  const k = { resAsc: x => x.b.pre, resDesc: x => -x.b.pre, efeito: x => x.a.pre - x.h.pre, fat: x => -x.b.fat }[o];
+  const k = { resAsc: x => x.b.pre, resDesc: x => -x.b.pre, efeito: x => x.b.pre - x.h.pre, fat: x => -x.b.fat }[o];
   return _dtLinhas.slice().sort((x, y) => k(x) - k(y));
 }
 function dtRenderLista() {
@@ -4036,21 +4036,21 @@ function dtRenderLista() {
   const cor = v => v < 0 ? 'color:#dc2626;' : '';
   window._dtVis = fatia;
   document.getElementById('dt-pager').innerHTML = `<button class="cad-btn" type="button" style="padding:4px 10px" onclick="ancDtPg(-1)" ${_dtPg ? '' : 'disabled'}>‹</button><span>Página ${_dtPg + 1} de ${pgs} · ${ord.length} CT-e</span><button class="cad-btn" type="button" style="padding:4px 10px" onclick="ancDtPg(1)" ${_dtPg < pgs - 1 ? '' : 'disabled'}>›</button>`;
-  el.innerHTML = `<table class="anc-compacta"><thead><tr><th>Minuta</th><th>Data</th><th>Cliente</th><th>Serviço</th><th>Destino</th><th style="${R}">Peso</th><th style="${R}">Frete hoje</th><th style="${R}">Frete c/ reajuste</th><th style="${R}">Result. hoje</th><th style="${R}">Result. nova trib.</th><th style="${R}">Result. c/ reajuste</th><th style="${R}">Margem nova trib.</th><th style="${R}">Margem c/ reajuste</th></tr></thead><tbody>` +
-    fatia.map((x, i) => { const c = x.c; return `<tr class="dt-lin" style="cursor:pointer" onclick="ancDtLinha(this,${i})"><td>${cadEsc(c.minuta)}</td><td>${cadEsc(c.data)}</td><td style="max-width:180px;overflow:hidden;text-overflow:ellipsis">${cadEsc(c.cliente)}</td><td>${cadEsc(c.servico)}</td><td>${cadEsc(c.destino)}</td><td style="${R}">${ancFmt(c.peso, 1)}</td><td style="${R}">${ancFmt(x.F0, 2)}</td><td style="${R}">${ancFmt(x.F1, 2)}</td><td style="${R};${cor(x.h.pre)}">${ancFmt(x.h.pre, 2)}</td><td style="${R};${cor(x.a.pre)}">${ancFmt(x.a.pre, 2)}</td><td style="${R};${cor(x.b.pre)}">${ancFmt(x.b.pre, 2)}</td><td style="${R};${cor(x.a.pre)}">${m(x.a.pre, x.a.fat)}</td><td style="${R};${cor(x.b.pre)}">${m(x.b.pre, x.b.fat)}</td></tr>`; }).join('') + '</tbody></table>';
+  el.innerHTML = `<table class="anc-compacta"><thead><tr><th>Minuta</th><th>Data</th><th>Cliente</th><th>Serviço</th><th>Destino</th><th style="${R}">Peso</th><th style="${R}">Frete hoje</th><th style="${R}">Frete c/ reajuste</th><th style="${R}">Result. hoje</th><th style="${R}">Result. c/ reajuste</th><th style="${R}">Margem hoje</th><th style="${R}">Margem c/ reajuste</th></tr></thead><tbody>` +
+    fatia.map((x, i) => { const c = x.c; return `<tr class="dt-lin" style="cursor:pointer" onclick="ancDtLinha(this,${i})"><td>${cadEsc(c.minuta)}</td><td>${cadEsc(c.data)}</td><td style="max-width:180px;overflow:hidden;text-overflow:ellipsis">${cadEsc(c.cliente)}</td><td>${cadEsc(c.servico)}</td><td>${cadEsc(c.destino)}</td><td style="${R}">${ancFmt(c.peso, 1)}</td><td style="${R}">${ancFmt(x.F0, 2)}</td><td style="${R}">${ancFmt(x.F1, 2)}</td><td style="${R};${cor(x.h.pre)}">${ancFmt(x.h.pre, 2)}</td><td style="${R};${cor(x.b.pre)}">${ancFmt(x.b.pre, 2)}</td><td style="${R};${cor(x.h.pre)}">${m(x.h.pre, x.h.fat)}</td><td style="${R};${cor(x.b.pre)}">${m(x.b.pre, x.b.fat)}</td></tr>`; }).join('') + '</tbody></table>';
 }
 // abre/fecha o DRE completo do CT-e clicado
 function ancDtLinha(tr, i) {
   const nx = tr.nextElementSibling; if (nx && nx.classList.contains('dt-det')) { nx.remove(); return; }
   const x = (window._dtVis || [])[i]; if (!x) return;
   const c = x.c, d = document.createElement('tr'); d.className = 'dt-det';
-  d.innerHTML = `<td colspan="13" style="background:#fff;padding:10px 14px;white-space:normal"><div style="font-size:.78rem;color:#475569;margin-bottom:6px"><b>CT-e ${cadEsc(c.minuta)}</b> · ${cadEsc(c.cliente)} · ${cadEsc(c.servico)} · ${cadEsc(c.destino)} · ${ancFmt(c.peso, 1)} kg · NF R$ ${ancFmt(c.nf || 0, 2)} · alíquota de ICMS do CT-e ${ancFmt(x.a.a * 100, 2)}%${Math.abs(x.F1 - x.F0) > 0.004 ? ` · frete ${ancFmt(x.F0, 2)} → ${ancFmt(x.F1, 2)} com o reajuste` : ' · frete sem reajuste (CT-e fora da tabela, divergente ou reajuste zero)'}</div>${dtTabelaDre([x.h, x.a, x.b], _dtP, 'dt-aud')}</td>`;
+  d.innerHTML = `<td colspan="12" style="background:#fff;padding:10px 14px;white-space:normal"><div style="font-size:.78rem;color:#475569;margin-bottom:6px"><b>CT-e ${cadEsc(c.minuta)}</b> · ${cadEsc(c.cliente)} · ${cadEsc(c.servico)} · ${cadEsc(c.destino)} · ${ancFmt(c.peso, 1)} kg · NF R$ ${ancFmt(c.nf || 0, 2)} · alíquota de ICMS do CT-e ${ancFmt(x.a.a * 100, 2)}%${Math.abs(x.F1 - x.F0) > 0.004 ? ` · frete ${ancFmt(x.F0, 2)} → ${ancFmt(x.F1, 2)} com o reajuste` : ' · frete sem reajuste (CT-e fora da tabela, divergente ou reajuste zero)'}</div>${dtTabelaDre([x.h, x.b], _dtP, 'dt-aud')}</td>`;
   tr.after(d);
 }
 function ancDtCsv() {
-  const cab = ['Minuta', 'Data', 'Cliente', 'Serviço', 'Destino', 'Peso', 'Frete hoje', 'Frete com reajuste', 'Faturamento nova trib. (tabela atual)', 'Faturamento nova trib. (com reajuste)', 'Resultado hoje', 'Resultado nova trib. (tabela atual)', 'Resultado nova trib. (com reajuste)', 'Resultado final nova trib. (com reajuste)'];
+  const cab = ['Minuta', 'Data', 'Cliente', 'Serviço', 'Destino', 'Peso', 'Frete hoje', 'Frete com reajuste', 'Faturamento nova trib. (com reajuste)', 'Resultado hoje', 'Resultado nova trib. (com reajuste)', 'Resultado final nova trib. (com reajuste)'];
   const f = v => String(Math.round(v * 100) / 100).replace('.', ',');
-  const linhas = dtOrdenar().map(x => [x.c.minuta, x.c.data, x.c.cliente, x.c.servico, x.c.destino, f(x.c.peso), f(x.F0), f(x.F1), f(x.a.fat), f(x.b.fat), f(x.h.pre), f(x.a.pre), f(x.b.pre), f(x.b.fin)]);
+  const linhas = dtOrdenar().map(x => [x.c.minuta, x.c.data, x.c.cliente, x.c.servico, x.c.destino, f(x.c.peso), f(x.F0), f(x.F1), f(x.b.fat), f(x.h.pre), f(x.b.pre), f(x.b.fin)]);
   const csv = '\ufeff' + [cab].concat(linhas).map(r => r.map(s => '"' + String(s).replace(/"/g, '""') + '"').join(';')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'DRE nova tributacao.csv'; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
