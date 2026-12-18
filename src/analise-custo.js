@@ -32,7 +32,7 @@ let _ancDropOk = false;
 // FRETE MINIMO no memo saem da análise principal e ficam na aba "Frete mínimo" (mesmos filtros, cartões e quadros).
 let _ancFMin = new Set();     // minutas com FRETE MINIMO
 let _ancFMinInfo = null;      // { nome, total, fm }
-let _ancAba = 'analise';      // 'analise' | 'fm'
+let _ancAba = 'analise';      // 'analise' | 'fm' | 'reaj'
 const ANC_LIM_TELA = 500;
 
 const ANC_FAIXAS = [[0, 50, 'até 50 kg'], [50, 100, '51 a 100 kg'], [100, 300, '101 a 300 kg'],
@@ -320,7 +320,8 @@ function ancPassa(c, exceto) {
   const mes = document.getElementById('anc-f-mes').value, tirar = document.getElementById('anc-f-excl').checked;
   if (mes && c.data.slice(0, 7) !== mes) return false;
   if (tirar && c.excl) return false;
-  if (_ancFMin.has(c.minuta) !== (_ancAba === 'fm')) return false;   // frete mínimo só aparece na própria aba
+  if (_ancAba === 'reaj') { if (!document.getElementById('rj-fm').checked && _ancFMin.has(c.minuta)) return false; }   // reajuste: com ou sem frete mínimo
+  else if (_ancFMin.has(c.minuta) !== (_ancAba === 'fm')) return false;   // frete mínimo só aparece na própria aba
   return ['servico', 'cliente', 'base', 'trecho'].every(k => k === exceto || !_ancSel[k].size || ancValores(c, k).some(x => _ancSel[k].has(x)));
 }
 function ancAplicar() {
@@ -329,8 +330,10 @@ function ancAplicar() {
   ['servico', 'cliente', 'base', 'trecho'].forEach(ancMultiRender);   // os números das listas acompanham os demais filtros
   ancRenderAbas();
   ancRenderResumo();
-  ancRenderEstat();
-  ancRenderTabela();
+  const rj = _ancAba === 'reaj';   // na aba Reajuste somem os quadros de custo/kg e a lista; aparece o recálculo
+  ['anc-sec-estat', 'anc-sec-lista'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = rj ? 'none' : ''; });
+  document.getElementById('anc-reaj').style.display = rj ? '' : 'none';
+  if (rj) ancRenderReaj(); else { ancRenderEstat(); ancRenderTabela(); }
 }
 
 // ---------- aba lateral: Frete mínimo ----------
@@ -368,10 +371,10 @@ function ancAba(aba) { _ancAba = aba; ancMontarFiltros(false); ancAplicar(); }
 function ancRenderAbas() {
   const el = document.getElementById('anc-abas'); if (!el) return;
   const nFM = _ancLinhas.filter(c => _ancFMin.has(c.minuta)).length;
-  if (!_ancFMinInfo) _ancAba = 'analise';
+  if (!_ancFMinInfo && _ancAba === 'fm') _ancAba = 'analise';
   const b = (id, rot) => `<button type="button" class="anc-aba${_ancAba === id ? ' ativa' : ''}" onclick="ancAba('${id}')">${rot}</button>`;
-  el.innerHTML = b('analise', '📊 Análise') + b('fm', `📦 Frete mínimo (${nFM})`);
-  document.getElementById('anc-titulo').textContent = _ancAba === 'fm' ? 'Frete mínimo — CT-e fora da análise principal' : 'Análise de custo — custo por kg de coleta, transferência e entrega';
+  el.innerHTML = b('analise', '📊 Análise') + b('fm', `📦 Frete mínimo (${nFM})`) + b('reaj', '💲 Reajuste de tabela');
+  document.getElementById('anc-titulo').textContent = _ancAba === 'fm' ? 'Frete mínimo — CT-e fora da análise principal' : _ancAba === 'reaj' ? 'Reajuste de tabela — impacto no histórico' : 'Análise de custo — custo por kg de coleta, transferência e entrega';
 }
 
 // Marca/desmarca minutas na lista: só as marcadas entram nos cartões e quadros.

@@ -71,7 +71,7 @@ async function mfIniciar(cfg) {
   MF.linhasCache = null;
   const p = cfg.projeto;
   const ch = Object.assign({
-    servicos: `${p}_servicos`, tabelas: `${p}_tabelas`, trechos: `${p}_trechos`, simulacoes: `${p}_simulacoes`,
+    servicos: `${p}_servicos`, tabelas: `${p}_tabelas`, trechos: `${p}_trechos`, simulacoes: `${p}_simulacoes`, reajustes: `${p}_reajustes`,
     icms: 'cadastro_icms', cidades: 'cadastro_cidades',   // compartilhadas entre projetos
   }, cfg.chaves || {});
   CAD_SERVICOS_KEY = ch.servicos;

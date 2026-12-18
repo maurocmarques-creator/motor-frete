@@ -235,7 +235,43 @@
     </div>
     <div id="anc-resumo" class="aud-resumo"></div>
   </div>
-  <div class="table-card" style="margin-bottom:12px">
+  <div id="anc-reaj" style="display:none">
+    <div class="table-card" style="margin-bottom:12px">
+      <h3 style="margin-bottom:8px">Tabela de venda do cliente</h3>
+      <div class="aud-filtros" style="align-items:center">
+        <select id="rj-sel" onchange="ancRjSelecionar(this.value)" style="min-width:260px"></select>
+        <label class="cad-btn" style="display:inline-block;background:var(--primary-light);padding:6px 12px;font-size:.78rem">Importar tabela (Excel do Brudam, com a aba Por Cidade)
+          <input type="file" accept=".xlsx,.xls" style="display:none" onchange="ancRjImportar(this)"></label>
+        <input id="rj-nome" type="text" placeholder="Nome da tabela / cliente" style="min-width:220px" onchange="ancRjNome(this.value)">
+        <button class="cad-btn" type="button" onclick="ancRjSalvar()">💾 Salvar tabela</button>
+        <button class="cad-btn" type="button" style="background:#b91c1c" onclick="ancRjExcluir()">Excluir</button>
+      </div>
+      <div id="rj-info" style="font-size:.76rem;color:#64748b;margin-top:6px"></div>
+    </div>
+    <div class="table-card" style="margin-bottom:12px">
+      <h3 style="margin-bottom:8px">Reajuste (%) — recalcula o histórico filtrado acima</h3>
+      <div class="aud-filtros" style="align-items:center">
+        <label style="font-size:.78rem;font-weight:700">Todos os itens <input id="rj-todos" class="rj-pct" type="text" placeholder="0" oninput="ancRjTodos(this.value)"></label>
+        <span style="color:#94a3b8">ou por item:</span>
+        <label style="font-size:.78rem">Mínimo <input id="rj-min" class="rj-pct" type="text" placeholder="0" oninput="ancRjMudou()"></label>
+        <label style="font-size:.78rem">Excedente <input id="rj-exc" class="rj-pct" type="text" placeholder="0" oninput="ancRjMudou()"></label>
+        <label style="font-size:.78rem">Advalorem <input id="rj-adv" class="rj-pct" type="text" placeholder="0" oninput="ancRjMudou()"></label>
+        <label style="font-size:.78rem">Pedágio <input id="rj-ped" class="rj-pct" type="text" placeholder="0" oninput="ancRjMudou()"></label>
+        <label style="font-size:.78rem">TDE <input id="rj-tde" class="rj-pct" type="text" placeholder="0" oninput="ancRjMudou()"></label>
+        <button class="cad-btn" type="button" style="background:var(--gray);padding:5px 10px;font-size:.76rem" onclick="ancRjZerar()">Zerar</button>
+      </div>
+      <div class="aud-filtros" style="align-items:center;margin-top:8px">
+        <label style="font-size:.78rem">Meta de margem — Econômico <input id="rj-eco-min" class="rj-pct" type="text" value="10" oninput="ancRjMeta()"> a <input id="rj-eco-max" class="rj-pct" type="text" value="15" oninput="ancRjMeta()"> %</label>
+        <label style="font-size:.78rem">Expresso <input id="rj-exp-min" class="rj-pct" type="text" value="15" oninput="ancRjMeta()"> a <input id="rj-exp-max" class="rj-pct" type="text" value="20" oninput="ancRjMeta()"> %</label>
+        <label style="font-size:.78rem">Tolerância da conferência R$ <input id="rj-tol" class="rj-pct" type="text" value="0,10" oninput="ancRjMeta()"></label>
+        <label style="font-size:.78rem">CT-e que não conferem
+          <select id="rj-div" onchange="ancRjMeta()"><option value="manter">ficam sem reajuste (conservador)</option><option value="prop">recebem a mesma variação % da tabela</option></select></label>
+        <label style="font-size:.78rem;display:flex;align-items:center;gap:5px"><input id="rj-fm" type="checkbox" checked onchange="ancAplicar()"> Incluir frete mínimo</label>
+      </div>
+    </div>
+    <div id="rj-res"></div>
+  </div>
+  <div class="table-card" style="margin-bottom:12px" id="anc-sec-estat">
     <h3 style="margin-bottom:8px">Custo por kg — análise estatística</h3>
     <div class="aud-filtros" style="margin-bottom:8px">
       <select id="anc-kg-quebra" onchange="ancRenderEstat()"><option value="faixa">Quebrar por faixa de peso</option><option value="resp">Quebrar por responsável (transportadora)</option></select>
@@ -244,7 +280,7 @@
     <div id="anc-estat-trechos"></div>
     <div style="font-size:.72rem;color:#64748b;margin-top:6px"><b>Faturamento</b> = frete; <b>Líquido</b> = lucro líquido (depois de custos, impostos e comissão); <b>Margem</b> = líquido ÷ faturamento. <b>Faturamento/kg (all in)</b> = faturamento ÷ peso; <b>Custo operac./kg</b> = (custo coleta + transferência + entrega) ÷ peso. <b>Custo total/kg</b> = todos os custos (operacionais, seguro, outros, difal, despacho, ICMS/ISS, imposto e comissão) ÷ peso. <b>Média</b> = soma dos custos ÷ soma dos pesos dos CT-e que têm aquele custo (&gt; 0); <b>mediana</b> = valor típico por CT-e. Passe o mouse sobre um valor em R$ para ver o exato e quantos CT-e entraram; com menos de 5, baixa confiança (⚠). Por responsável, os custos consideram os CT-e em que o nome é o responsável daquele custo, e faturamento/líquido, os CT-e em que ele aparece em qualquer etapa.</div>
   </div>
-  <div class="table-card" style="overflow-x:auto;padding:8px">
+  <div class="table-card" style="overflow-x:auto;padding:8px" id="anc-sec-lista">
     <table class="anc-compacta anc-lista">
       <thead id="anc-thead"></thead>
       <tbody id="anc-tb"></tbody>

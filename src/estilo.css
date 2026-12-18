@@ -112,3 +112,4 @@
 .mf .anc-aba{border:0;background:transparent;padding:7px 14px;font-size:.82rem;font-weight:600;color:#64748b;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
 .mf .anc-aba:hover{color:var(--primary)}
 .mf .anc-aba.ativa{color:var(--primary);border-bottom-color:var(--accent)}
+.mf .rj-pct{width:64px;text-align:right;border:1px solid var(--border);border-radius:5px;padding:4px 6px;font-size:.8rem}
