@@ -1,5 +1,5 @@
 // dre-tributacao.js — DRE com a NOVA TRIBUTAÇÃO (IBS/CBS), CT-e a CT-e, lado a lado:
-//   Hoje (ICMS + PIS/COFINS)  |  Nova tributação com a tabela ATUAL  |  Nova tributação com a tabela REAJUSTADA
+//   Hoje (ICMS + impostos)  |  Nova tributação com a tabela ATUAL  |  Nova tributação com a tabela REAJUSTADA
 // Fonte dos dados: o que estiver na Análise de custo (tela 147 + filtros + minutas desmarcadas) e a tabela/reajuste
 // da aba Reajuste. Esta tela só LÊ esses dados: não altera nada nas outras telas.
 // A conta do DRE segue a do painel de viabilidade do projeto (faturamento -> CPP/ICMS/CBS/IBS -> receita líquida ->
@@ -15,22 +15,22 @@
 
 const DT_REF = { cbs: 10.4, ibs: 17.7 };   // alíquotas de referência ESTIMADAS (a definição final é do Senado)
 const DT_PRESETS = {
-  atual: { rot: 'Hoje (ICMS + PIS/COFINS, sem IBS/CBS)', cbs: 0, ibs: 0, icmsRest: 100, pc: 1 },
-  a2027: { rot: '2027–2028: CBS + IBS 0,1% (PIS/COFINS extintos)', cbs: DT_REF.cbs, ibs: 0.1, icmsRest: 100, pc: 0 },
-  a2029: { rot: '2029: IBS 10% da alíquota · ICMS 90%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.1, icmsRest: 90, pc: 0 },
-  a2030: { rot: '2030: IBS 20% · ICMS 80%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.2, icmsRest: 80, pc: 0 },
-  a2031: { rot: '2031: IBS 30% · ICMS 70%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.3, icmsRest: 70, pc: 0 },
-  a2032: { rot: '2032: IBS 40% · ICMS 60%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.4, icmsRest: 60, pc: 0 },
-  a2033: { rot: '2033: regime pleno (IBS 100%, sem ICMS)', cbs: DT_REF.cbs, ibs: DT_REF.ibs, icmsRest: 0, pc: 0 },
+  atual: { rot: 'Hoje (ICMS + PIS/COFINS, sem IBS/CBS)', cbs: 0, ibs: 0, icmsRest: 100 },
+  a2027: { rot: '2027–2028: CBS + IBS 0,1% (PIS/COFINS extintos)', cbs: DT_REF.cbs, ibs: 0.1, icmsRest: 100 },
+  a2029: { rot: '2029: IBS 10% da alíquota · ICMS 90%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.1, icmsRest: 90 },
+  a2030: { rot: '2030: IBS 20% · ICMS 80%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.2, icmsRest: 80 },
+  a2031: { rot: '2031: IBS 30% · ICMS 70%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.3, icmsRest: 70 },
+  a2032: { rot: '2032: IBS 40% · ICMS 60%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.4, icmsRest: 60 },
+  a2033: { rot: '2033: regime pleno (IBS 100%, sem ICMS)', cbs: DT_REF.cbs, ibs: DT_REF.ibs, icmsRest: 0 },
 };
-const DT_DEF = { preset: 'a2027', cbs: DT_PRESETS.a2027.cbs, ibs: DT_PRESETS.a2027.ibs, red: 0, modo: 1, icmsRest: 100, icmsInc: 1, pc: 0, cpp: 0.9, ir: 34, cred: 10.5 };
+const DT_DEF = { preset: 'a2027', cbs: DT_PRESETS.a2027.cbs, ibs: DT_PRESETS.a2027.ibs, red: 0, modo: 1, icmsRest: 100, icmsInc: 1, imp: 15, impH: 26, cpp: 0.9, ir: 34, cred: 10.5 };
 let _dtP = { ...DT_DEF };
 let _dtIniciou = false;
 let _dtLinhas = [];     // linhas calculadas { c, F0, F1, h, a, b }
 let _dtPg = 0;
 const DT_PG = 100;
 
-function dtChave() { return 'mf_dre_trib3_' + ((MF.cfg && MF.cfg.projeto) || 'motor'); }
+function dtChave() { return 'mf_dre_trib4_' + ((MF.cfg && MF.cfg.projeto) || 'motor'); }
 function dtSalvar() { try { localStorage.setItem(dtChave(), JSON.stringify(_dtP)); } catch (e) { /* sem armazenamento */ } }
 function dtNum(id, pad) { const el = document.getElementById(id); const v = el ? freteNum(el.value) : null; return v === null ? pad : v; }
 
@@ -49,7 +49,7 @@ function dtCalc(c, F, Q) {
   let fat, icms, bc;
   if (Q.icmsInc) { fat = (B + cbs + ibs) / (1 - aI); icms = fat * aI; bc = fat; }   // IBS/CBS integram a base do ICMS
   else { bc = B / (1 - aI); icms = bc * aI; fat = bc + cbs + ibs; }
-  const pcv = Q.pc ? ti * (fat - cbs - ibs) : 0;                              // PIS/COFINS (só enquanto existirem)
+  const pcv = fat * Q.imp / 100;                                              // impostos: % informado na tela × faturamento total (cada coluna usa o seu)
   const cpp = fat * Q.cpp / 100;
   const cred = (entrega + transf) * Q.cred / 100;                             // crédito de IBS+CBS: (custo de transferência + custo de entrega) × alíquota de crédito
   const ded = icms + cbs + ibs + pcv + cpp;
@@ -62,7 +62,7 @@ function dtCalc(c, F, Q) {
   return { F, a, ti, tc, B, rc, ri, cbs, ibs, aI, bc, fat, icms, pcv, cpp, ded, cred, rl, coleta, entrega, transf, seguro, outros, fixo, com, custos, pre, ir, fin: pre - ir };
 }
 const DT_CAMPOS = ['F', 'B', 'cbs', 'ibs', 'icms', 'fat', 'pcv', 'cpp', 'ded', 'cred', 'rl', 'coleta', 'entrega', 'transf', 'seguro', 'outros', 'fixo', 'com', 'custos', 'pre', 'ir', 'fin'];
-const dtQHoje = () => ({ ..._dtP, cbs: 0, ibs: 0, red: 0, modo: 0, icmsRest: 100, pc: 1, cred: 0 });
+const dtQHoje = () => ({ ..._dtP, cbs: 0, ibs: 0, red: 0, modo: 0, icmsRest: 100, imp: _dtP.impH, cred: 0 });
 
 // ---------- dados ----------
 function dtPassa(c) {
@@ -108,7 +108,7 @@ function dtDreLinhas(Q) {
     { campo: '(−) ICMS', f: '', k: 'icms', neg: true },
     { campo: '(−) CBS', f: '', k: 'cbs', neg: true },
     { campo: '(−) IBS', f: '', k: 'ibs', neg: true },
-    { campo: '(−) PIS/COFINS', f: Q.pc ? 'alíquota de hoje do CT-e × faturamento sem IBS/CBS' : 'extintos (substituídos pela CBS)', k: 'pcv', neg: true },
+    { campo: '(−) Impostos (% informado)', f: 'faturamento total × % de impostos informado na tela (Hoje e Nova tributação têm o seu)', k: 'pcv', neg: true },
     { campo: '(−) CPP', f: `faturamento × ${pc(Q.cpp)}`, k: 'cpp', neg: true },
     { campo: '= Total de deduções', f: '', k: 'ded', neg: true, fin: true },
     { campo: '(+) Créditos de IBS/CBS', f: `(custo de transferência + custo de entrega) × ${ancFmt(Q.cred, 2)}% (IBS e CBS)`, k: 'cred' },
@@ -133,7 +133,7 @@ function dtDreLinhas(Q) {
 function dtTabelaDre(rs, Q, cls) {
   const R = 'text-align:right', th = rot => `<th style="${R}">${rot}</th><th style="${R}">%</th>`;
   const val = (x, k) => x[k], fmtV = v => (v < 0 ? '−' : '') + ancFmt(Math.abs(v), 2);
-  let h = `<table class="anc-compacta ${cls || ''}"><thead><tr><th>Campo</th><th>Fórmula</th><th colspan="2" style="${R};border-left:1px solid #fff">Hoje (ICMS + PIS/COFINS)</th><th colspan="2" style="${R};border-left:1px solid #fff">Nova tributação · com reajuste</th></tr></thead><tbody>`;
+  let h = `<table class="anc-compacta ${cls || ''}"><thead><tr><th>Campo</th><th>Fórmula</th><th colspan="2" style="${R};border-left:1px solid #fff">Hoje (ICMS + impostos)</th><th colspan="2" style="${R};border-left:1px solid #fff">Nova tributação · com reajuste</th></tr></thead><tbody>`;
   dtDreLinhas(Q).forEach(l => {
     if (l.sec) { h += `<tr><td colspan="6" style="background:#eaf0fb;color:#1e3a8a;font-weight:700;text-transform:uppercase;font-size:.72rem;letter-spacing:.4px">${l.sec}</td></tr>`; return; }
     const cel = (r, i) => {
@@ -153,13 +153,13 @@ function dtLerCampos() {
   _dtP.preset = document.getElementById('dt-preset').value;
   _dtP.cbs = dtNum('dt-cbs', 0); _dtP.ibs = dtNum('dt-ibs', 0); _dtP.red = dtNum('dt-red', 0);
   _dtP.icmsRest = dtNum('dt-icms', 100); _dtP.modo = +document.getElementById('dt-modo').value; _dtP.icmsInc = +document.getElementById('dt-inc').value;
-  _dtP.pc = +document.getElementById('dt-pc').value; _dtP.cpp = dtNum('dt-cpp', 0); _dtP.ir = dtNum('dt-ir', 34); _dtP.cred = dtNum('dt-cred', 0);
+  _dtP.imp = dtNum('dt-imp', 15); _dtP.impH = dtNum('dt-imph', 26); _dtP.cpp = dtNum('dt-cpp', 0); _dtP.ir = dtNum('dt-ir', 34); _dtP.cred = dtNum('dt-cred', 0);
 }
 function dtPreencherCampos() {
   const q = id => document.getElementById(id), f = v => String(v).replace('.', ',');
   q('dt-preset').value = DT_PRESETS[_dtP.preset] ? _dtP.preset : 'personalizado';
   q('dt-cbs').value = f(+(+_dtP.cbs).toFixed(3)); q('dt-ibs').value = f(+(+_dtP.ibs).toFixed(3)); q('dt-red').value = f(_dtP.red);
-  q('dt-icms').value = f(_dtP.icmsRest); q('dt-modo').value = _dtP.modo; q('dt-inc').value = _dtP.icmsInc; q('dt-pc').value = _dtP.pc;
+  q('dt-icms').value = f(_dtP.icmsRest); q('dt-modo').value = _dtP.modo; q('dt-inc').value = _dtP.icmsInc; q('dt-imp').value = f(_dtP.imp); q('dt-imph').value = f(_dtP.impH);
   q('dt-cpp').value = f(_dtP.cpp); q('dt-ir').value = f(_dtP.ir); q('dt-cred').value = f(_dtP.cred);
 }
 function carregarDreTrib() {
@@ -173,12 +173,12 @@ function carregarDreTrib() {
 }
 function ancDtPreset(id) {
   const p = DT_PRESETS[id];
-  // o cenário muda só o que depende do ano (IBS, ICMS que resta, PIS/COFINS); CBS, CPP, IRPJ+CSLL e demais campos ficam como o usuário gravou
-  if (p) { Object.assign(_dtP, { preset: id, ibs: p.ibs, icmsRest: p.icmsRest, pc: p.pc }); dtPreencherCampos(); dtSalvar(); dtRender(); }
+  // o cenário muda só o que depende do ano (IBS e ICMS que resta); CBS, CPP, IRPJ+CSLL e demais campos ficam como o usuário gravou
+  if (p) { Object.assign(_dtP, { preset: id, ibs: p.ibs, icmsRest: p.icmsRest }); dtPreencherCampos(); dtSalvar(); dtRender(); }
 }
 function ancDtMudou() {
   dtLerCampos();
-  const bate = Object.entries(DT_PRESETS).find(([, p]) => Math.abs(p.ibs - _dtP.ibs) < 1e-9 && p.icmsRest === _dtP.icmsRest && p.pc === _dtP.pc);
+  const bate = Object.entries(DT_PRESETS).find(([, p]) => Math.abs(p.ibs - _dtP.ibs) < 1e-9 && p.icmsRest === _dtP.icmsRest);
   _dtP.preset = bate ? bate[0] : 'personalizado'; document.getElementById('dt-preset').value = _dtP.preset;
   dtSalvar(); dtRender();
 }
@@ -203,7 +203,7 @@ function dtRender() {
   let h = aviso + `<div style="font-size:.8rem;color:#475569;margin-bottom:8px"><b>${n}</b> CT-e no cálculo${semFrete ? ` (${semFrete} sem valor de frete ficaram de fora)` : ''} · ${t ? `reajuste aplicado em <b>${nMod}</b> CT-e (os que conferem com a tabela “${cadEsc(t.nome)}”)` : 'sem reajuste'} · filtros de mês, cliente, base, trecho e minutas desmarcadas: os da Análise de custo.</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:12px">${card('Hoje — resultado antes do IRPJ+CSLL', H, null, '#1e293b')}${card('Nova tributação · com reajuste', B, { pre: H.pre, nome: 'hoje' }, B.pre >= 0 ? '#15803d' : '#dc2626')}</div>`;
   h += `<div class="table-card" style="margin-bottom:12px;overflow-x:auto"><h3 style="margin-bottom:8px">DRE do conjunto filtrado (${n} CT-e)</h3>${dtTabelaDre([H, B], Q)}
-    <div style="font-size:.72rem;color:#64748b;margin-top:6px">“Hoje” = ICMS + PIS/COFINS, sem IBS/CBS, como nos CT-e da tela 147. Na coluna da nova tributação valem os parâmetros acima. O reajuste só altera o frete dos CT-e que conferem com a tabela do cliente.</div></div>`;
+    <div style="font-size:.72rem;color:#64748b;margin-top:6px">“Hoje” = ICMS + impostos pelo % informado, sem IBS/CBS. Na coluna da nova tributação valem os parâmetros acima. O reajuste só altera o frete dos CT-e que conferem com a tabela do cliente.</div></div>`;
   h += `<div class="table-card" style="overflow-x:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px"><h3 style="margin:0">Linha a linha — clique no CT-e para abrir o DRE</h3>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.78rem"><label>Ordenar <select id="dt-ord" onchange="ancDtOrd()"><option value="resAsc">Pior resultado (com reajuste)</option><option value="resDesc">Melhor resultado (com reajuste)</option><option value="efeito">Maior perda pela nova tributação e reajuste</option><option value="fat">Maior faturamento</option></select></label>
     <button class="cad-btn" type="button" style="background:var(--green);padding:5px 10px;font-size:.76rem" onclick="ancDtCsv()">📥 Exportar CSV</button></div></div>
