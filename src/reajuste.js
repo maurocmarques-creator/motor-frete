@@ -535,7 +535,7 @@ async function ancRjModeloArquivo(input) {
   } catch (e) { msg.style.color = '#b91c1c'; msg.textContent = 'Erro no modelo: ' + e.message; }
   input.value = ''; rjMostrarDicaProposta();
 }
-// monta o .docx da proposta com a TABELA REAJUSTADA do cliente (zonas agrupadas por tarifa + cidades por zona)
+// monta o .docx da proposta com a TABELA REAJUSTADA do cliente (zonas agrupadas por tarifa)
 async function rjMontarProposta(tab, nova, cli) {
   if (!window.JSZip) await mfCarregarScript(RJ_JSZIP);
   const zip = await JSZip.loadAsync(rjB64Buf(_rjModelo.b64));
@@ -596,18 +596,6 @@ async function rjMontarProposta(tab, nova, cli) {
   });
   tab1.appendChild(hr);
   grupos.forEach((g, i) => tab1.appendChild(linha(i % 2 ? p2 : p1, [g.itens.map(i => i.nome + (i.tde ? ` (TDE R$ ${fmt(i.tde)})` : '')).join(' · '), fmt(g.n.minimo), fmt(g.n.exc), fmt(g.n.adv * 100, 3) + '%', fmt(g.n.ped)], true)));
-  // cidades atendidas por zona (logo depois da tabela)
-  const cidZona = {};
-  Object.entries(tab.cidades).forEach(([k, zns]) => [].concat(zns).forEach(zn => { const [nome, uf] = k.split('|'); (cidZona[zn] = cidZona[zn] || []).push((nome + (uf ? ' - ' + uf : '')).toUpperCase()); }));
-  const par = (partes, antes) => { const p = mk('p'), pp = mk('pPr'); pp.appendChild(mk('spacing', { before: String(antes || 40), after: '20' })); p.appendChild(pp);
-    partes.forEach(([s, neg, cor]) => { const r = mk('r'), rp = mk('rPr'); if (neg) rp.appendChild(mk('b')); if (cor) rp.appendChild(mk('color', { val: cor })); rp.appendChild(mk('sz', { val: '14' })); r.appendChild(rp); const tt = mk('t'); tt.setAttribute('xml:space', 'preserve'); tt.textContent = s; r.appendChild(tt); p.appendChild(r); }); return p; };
-  let ancora = tab1;
-  const poe = p => { ancora.parentNode.insertBefore(p, ancora.nextSibling); ancora = p; };
-  poe(par([['CIDADES ATENDIDAS POR ZONA', true, '1F3864']], 200));
-  grupos.forEach(g => {
-    const cids = [...new Set(g.nomes.flatMap(n => cidZona[n] || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    if (cids.length) poe(par([[g.nomes.join(' · ') + ': ', true, '1F3864'], [cids.join(', ') + '.', false, '404040']]));
-  });
   // pedágio das generalidades acompanha a tabela (quando é o mesmo valor em todas as zonas)
   const peds = [...new Set(grupos.map(g => g.n.ped))];
   if (peds.length === 1) els(doc, 't').filter(x => /^R\$\s*[\d.]+,\d+\s+por fra/.test(x.textContent.trim())).forEach(x => { x.textContent = x.textContent.replace(/R\$\s*[\d.]+,\d+/, 'R$ ' + fmt(peds[0])).replace(/fracao de \d+ kg/, `fracao de ${tab.fracao} kg`); });
@@ -630,6 +618,6 @@ async function ancRjGerarProposta() {
     const nome = 'Proposta_Comercial_' + (cli.nome || tab.nome || 'cliente').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') + '_' + new Date().toISOString().slice(0, 10) + '.docx';
     const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = nome; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    msg.style.color = '#15803d'; msg.textContent = `✔ Proposta gerada (${nome}) com a tabela reajustada: ${r.zonas} zonas em ${r.grupos} linhas (zonas com a mesma tarifa juntas) e as cidades de cada zona.`;
+    msg.style.color = '#15803d'; msg.textContent = `✔ Proposta gerada (${nome}) com a tabela reajustada: ${r.zonas} zonas em ${r.grupos} linhas (zonas com a mesma tarifa juntas).`;
   } catch (e) { erro('Erro ao gerar a proposta: ' + e.message); }
 }
