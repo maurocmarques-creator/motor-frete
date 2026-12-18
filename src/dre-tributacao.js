@@ -23,14 +23,14 @@ const DT_PRESETS = {
   a2032: { rot: '2032: IBS 40% · ICMS 60%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.4, icmsRest: 60 },
   a2033: { rot: '2033: regime pleno (IBS 100%, sem ICMS)', cbs: DT_REF.cbs, ibs: DT_REF.ibs, icmsRest: 0 },
 };
-const DT_DEF = { preset: 'a2027', cbs: DT_PRESETS.a2027.cbs, ibs: DT_PRESETS.a2027.ibs, red: 0, modo: 1, icmsRest: 100, icmsInc: 1, imp: 15, impH: 26, cpp: 0.9, ir: 34, cred: 10.5 };
+const DT_DEF = { preset: 'a2027', cbs: DT_PRESETS.a2027.cbs, ibs: DT_PRESETS.a2027.ibs, red: 0, modo: 1, icmsRest: 100, icmsInc: 1, imp: 15, impH: 26, cpp: 0.9, ir: 34, irH: 0, cred: 10.5 };
 let _dtP = { ...DT_DEF };
 let _dtIniciou = false;
 let _dtLinhas = [];     // linhas calculadas { c, F0, F1, h, a, b }
 let _dtPg = 0;
 const DT_PG = 100;
 
-function dtChave() { return 'mf_dre_trib4_' + ((MF.cfg && MF.cfg.projeto) || 'motor'); }
+function dtChave() { return 'mf_dre_trib5_' + ((MF.cfg && MF.cfg.projeto) || 'motor'); }
 function dtSalvar() { try { localStorage.setItem(dtChave(), JSON.stringify(_dtP)); } catch (e) { /* sem armazenamento */ } }
 function dtNum(id, pad) { const el = document.getElementById(id); const v = el ? freteNum(el.value) : null; return v === null ? pad : v; }
 
@@ -62,7 +62,7 @@ function dtCalc(c, F, Q) {
   return { F, a, ti, tc, B, rc, ri, cbs, ibs, aI, bc, fat, icms, pcv, cpp, ded, cred, rl, coleta, entrega, transf, seguro, outros, fixo, com, custos, pre, ir, fin: pre - ir };
 }
 const DT_CAMPOS = ['F', 'B', 'cbs', 'ibs', 'icms', 'fat', 'pcv', 'cpp', 'ded', 'cred', 'rl', 'coleta', 'entrega', 'transf', 'seguro', 'outros', 'fixo', 'com', 'custos', 'pre', 'ir', 'fin'];
-const dtQHoje = () => ({ ..._dtP, cbs: 0, ibs: 0, red: 0, modo: 0, icmsRest: 100, imp: _dtP.impH, cred: 0 });
+const dtQHoje = () => ({ ..._dtP, cbs: 0, ibs: 0, red: 0, modo: 0, icmsRest: 100, imp: _dtP.impH, ir: _dtP.irH, cred: 0 });
 
 // ---------- dados ----------
 function dtPassa(c) {
@@ -88,7 +88,7 @@ function dtCalcular() {
 }
 function dtSomar(k) {
   const s = {}; DT_CAMPOS.forEach(f => { s[f] = 0; }); _dtLinhas.forEach(x => DT_CAMPOS.forEach(f => { s[f] += x[k][f]; }));
-  s.ir = s.pre > 0 ? s.pre * _dtP.ir / 100 : 0; s.fin = s.pre - s.ir;   // no conjunto, IRPJ+CSLL incide sobre o resultado total: se for negativo, é zero
+  s.ir = s.pre > 0 ? s.pre * (k === 'h' ? _dtP.irH : _dtP.ir) / 100 : 0; s.fin = s.pre - s.ir;   // no conjunto, IRPJ+CSLL incide sobre o resultado total: se for negativo, é zero
   return s;
 }
 
@@ -123,7 +123,7 @@ function dtDreLinhas(Q) {
     { campo: '= Total de custos', f: '', k: 'custos', neg: true, fin: true },
     { sec: 'Resultado' },
     { campo: '= RESULTADO ANTES DO IRPJ+CSLL', f: 'receita líquida − custos', k: 'pre', fin: true },
-    { campo: '(−) IRPJ + CSLL', f: `só se o resultado antes for positivo: × ${ancFmt(Q.ir, 1)}% (negativo = zero; no conjunto, sobre o resultado total)`, k: 'ir', neg: true },
+    { campo: '(−) IRPJ + CSLL', f: `só se o resultado antes for positivo: × ${ancFmt(Q.ir, 1)}% na Nova tributação (Hoje: ${ancFmt(Q.irH, 1)}%, pois o imposto de hoje já inclui o IR); negativo = zero; no conjunto, sobre o resultado total`, k: 'ir', neg: true },
     { campo: '= RESULTADO FINAL', f: 'resultado antes − IRPJ+CSLL', k: 'fin', fin: true },
     { campo: 'Margem s/ faturamento total', f: 'resultado final ÷ faturamento total', razao: ['fin', 'fat'], fin: true },
     { campo: 'Margem s/ receita líquida', f: 'resultado final ÷ receita líquida', razao: ['fin', 'rl'] },
@@ -153,14 +153,14 @@ function dtLerCampos() {
   _dtP.preset = document.getElementById('dt-preset').value;
   _dtP.cbs = dtNum('dt-cbs', 0); _dtP.ibs = dtNum('dt-ibs', 0); _dtP.red = dtNum('dt-red', 0);
   _dtP.icmsRest = dtNum('dt-icms', 100); _dtP.modo = +document.getElementById('dt-modo').value; _dtP.icmsInc = +document.getElementById('dt-inc').value;
-  _dtP.imp = dtNum('dt-imp', 15); _dtP.impH = dtNum('dt-imph', 26); _dtP.cpp = dtNum('dt-cpp', 0); _dtP.ir = dtNum('dt-ir', 34); _dtP.cred = dtNum('dt-cred', 0);
+  _dtP.imp = dtNum('dt-imp', 15); _dtP.impH = dtNum('dt-imph', 26); _dtP.cpp = dtNum('dt-cpp', 0); _dtP.ir = dtNum('dt-ir', 34); _dtP.irH = dtNum('dt-irh', 0); _dtP.cred = dtNum('dt-cred', 0);
 }
 function dtPreencherCampos() {
   const q = id => document.getElementById(id), f = v => String(v).replace('.', ',');
   q('dt-preset').value = DT_PRESETS[_dtP.preset] ? _dtP.preset : 'personalizado';
   q('dt-cbs').value = f(+(+_dtP.cbs).toFixed(3)); q('dt-ibs').value = f(+(+_dtP.ibs).toFixed(3)); q('dt-red').value = f(_dtP.red);
   q('dt-icms').value = f(_dtP.icmsRest); q('dt-modo').value = _dtP.modo; q('dt-inc').value = _dtP.icmsInc; q('dt-imp').value = f(_dtP.imp); q('dt-imph').value = f(_dtP.impH);
-  q('dt-cpp').value = f(_dtP.cpp); q('dt-ir').value = f(_dtP.ir); q('dt-cred').value = f(_dtP.cred);
+  q('dt-cpp').value = f(_dtP.cpp); q('dt-ir').value = f(_dtP.ir); q('dt-irh').value = f(_dtP.irH); q('dt-cred').value = f(_dtP.cred);
 }
 function carregarDreTrib() {
   if (!_dtIniciou) {
