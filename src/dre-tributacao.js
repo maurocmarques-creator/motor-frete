@@ -54,7 +54,8 @@ function dtCalc(c, F, Q) {
   const cred = (entrega + transf) * Q.cred / 100;                             // crédito de IBS+CBS: (custo de transferência + custo de entrega) × alíquota de crédito
   const ded = icms + cbs + ibs + pcv + cpp;
   const rl = fat - ded + cred;                                                // receita líquida
-  const com = tc * (fat - cbs - ibs);                                         // comissão: mesma base do frete de hoje
+  const comRaw = tc * (fat - cbs - ibs);                                      // comissão: mesma base do frete de hoje
+  const com = (rl - fixo) > 0 ? comRaw : 0;                                   // só é paga se o resultado antes da comissão for positivo
   const custos = fixo + com;
   const pre = rl - custos;
   const ir = pre > 0 ? pre * Q.ir / 100 : 0;
@@ -85,7 +86,11 @@ function dtCalcular() {
   });
   return { nova, t, semFrete: _ancLinhas.filter(c => !(c.frete > 0) && dtPassa(c)).length };
 }
-function dtSomar(k) { const s = {}; DT_CAMPOS.forEach(f => { s[f] = 0; }); _dtLinhas.forEach(x => DT_CAMPOS.forEach(f => { s[f] += x[k][f]; })); return s; }
+function dtSomar(k) {
+  const s = {}; DT_CAMPOS.forEach(f => { s[f] = 0; }); _dtLinhas.forEach(x => DT_CAMPOS.forEach(f => { s[f] += x[k][f]; }));
+  s.ir = s.pre > 0 ? s.pre * _dtP.ir / 100 : 0; s.fin = s.pre - s.ir;   // no conjunto, IRPJ+CSLL incide sobre o resultado total: se for negativo, é zero
+  return s;
+}
 
 // ---------- linhas do DRE (iguais no resumo e na auditoria) ----------
 function dtDreLinhas(Q) {
@@ -114,11 +119,11 @@ function dtDreLinhas(Q) {
     { campo: '(−) Transferência', f: '', k: 'transf', neg: true },
     { campo: '(−) Seguro (custo)', f: '', k: 'seguro', neg: true },
     { campo: '(−) Outros (difal, despacho e ajustes)', f: 'custo total operacional − itens acima', k: 'outros', neg: true },
-    { campo: '(−) Comissão', f: 'alíquota de comissão do CT-e × frete (sem IBS/CBS)', k: 'com', neg: true },
+    { campo: '(−) Comissão', f: 'alíquota de comissão do CT-e × frete (sem IBS/CBS); resultado antes da comissão negativo = comissão zero', k: 'com', neg: true },
     { campo: '= Total de custos', f: '', k: 'custos', neg: true, fin: true },
     { sec: 'Resultado' },
     { campo: '= RESULTADO ANTES DO IRPJ+CSLL', f: 'receita líquida − custos', k: 'pre', fin: true },
-    { campo: '(−) IRPJ + CSLL', f: `só se o resultado for positivo: × ${ancFmt(Q.ir, 1)}%`, k: 'ir', neg: true },
+    { campo: '(−) IRPJ + CSLL', f: `só se o resultado antes for positivo: × ${ancFmt(Q.ir, 1)}% (negativo = zero; no conjunto, sobre o resultado total)`, k: 'ir', neg: true },
     { campo: '= RESULTADO FINAL', f: 'resultado antes − IRPJ+CSLL', k: 'fin', fin: true },
     { campo: 'Margem s/ faturamento total', f: 'resultado final ÷ faturamento total', razao: ['fin', 'fat'], fin: true },
     { campo: 'Margem s/ receita líquida', f: 'resultado final ÷ receita líquida', razao: ['fin', 'rl'] },
