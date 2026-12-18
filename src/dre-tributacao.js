@@ -13,24 +13,24 @@
 //    redução do tributo a pagar, na parcela dos custos que gera crédito (padrão 0%: conservador).
 //  - IRPJ+CSLL só incide sobre resultado positivo.
 
-const DT_REF = { cbs: 8.8, ibs: 17.7 };   // alíquotas de referência ESTIMADAS (a definição final é do Senado)
+const DT_REF = { cbs: 10.4, ibs: 17.7 };   // alíquotas de referência ESTIMADAS (a definição final é do Senado)
 const DT_PRESETS = {
   atual: { rot: 'Hoje (ICMS + PIS/COFINS, sem IBS/CBS)', cbs: 0, ibs: 0, icmsRest: 100, pc: 1 },
-  a2027: { rot: '2027–2028: CBS cheia + IBS 0,1% (PIS/COFINS extintos)', cbs: DT_REF.cbs, ibs: 0.1, icmsRest: 100, pc: 0 },
+  a2027: { rot: '2027–2028: CBS + IBS 0,1% (PIS/COFINS extintos)', cbs: DT_REF.cbs, ibs: 0.1, icmsRest: 100, pc: 0 },
   a2029: { rot: '2029: IBS 10% da alíquota · ICMS 90%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.1, icmsRest: 90, pc: 0 },
   a2030: { rot: '2030: IBS 20% · ICMS 80%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.2, icmsRest: 80, pc: 0 },
   a2031: { rot: '2031: IBS 30% · ICMS 70%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.3, icmsRest: 70, pc: 0 },
   a2032: { rot: '2032: IBS 40% · ICMS 60%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.4, icmsRest: 60, pc: 0 },
   a2033: { rot: '2033: regime pleno (IBS 100%, sem ICMS)', cbs: DT_REF.cbs, ibs: DT_REF.ibs, icmsRest: 0, pc: 0 },
 };
-const DT_DEF = { preset: 'a2027', cbs: DT_PRESETS.a2027.cbs, ibs: DT_PRESETS.a2027.ibs, red: 0, modo: 1, icmsRest: 100, icmsInc: 1, pc: 0, cpp: 0, ir: 34, cred: 0 };
+const DT_DEF = { preset: 'a2027', cbs: DT_PRESETS.a2027.cbs, ibs: DT_PRESETS.a2027.ibs, red: 0, modo: 1, icmsRest: 100, icmsInc: 1, pc: 0, cpp: 0.9, ir: 34, cred: 0 };
 let _dtP = { ...DT_DEF };
 let _dtIniciou = false;
 let _dtLinhas = [];     // linhas calculadas { c, F0, F1, h, a, b }
 let _dtPg = 0;
 const DT_PG = 100;
 
-function dtChave() { return 'mf_dre_trib_' + ((MF.cfg && MF.cfg.projeto) || 'motor'); }
+function dtChave() { return 'mf_dre_trib2_' + ((MF.cfg && MF.cfg.projeto) || 'motor'); }
 function dtSalvar() { try { localStorage.setItem(dtChave(), JSON.stringify(_dtP)); } catch (e) { /* sem armazenamento */ } }
 function dtNum(id, pad) { const el = document.getElementById(id); const v = el ? freteNum(el.value) : null; return v === null ? pad : v; }
 
@@ -169,11 +169,12 @@ function carregarDreTrib() {
 }
 function ancDtPreset(id) {
   const p = DT_PRESETS[id];
-  if (p) { Object.assign(_dtP, { preset: id, cbs: p.cbs, ibs: p.ibs, icmsRest: p.icmsRest, pc: p.pc }); dtPreencherCampos(); dtSalvar(); dtRender(); }
+  // o cenário muda só o que depende do ano (IBS, ICMS que resta, PIS/COFINS); CBS, CPP, IRPJ+CSLL e demais campos ficam como o usuário gravou
+  if (p) { Object.assign(_dtP, { preset: id, ibs: p.ibs, icmsRest: p.icmsRest, pc: p.pc }); dtPreencherCampos(); dtSalvar(); dtRender(); }
 }
 function ancDtMudou() {
   dtLerCampos();
-  const bate = Object.entries(DT_PRESETS).find(([, p]) => Math.abs(p.cbs - _dtP.cbs) < 1e-9 && Math.abs(p.ibs - _dtP.ibs) < 1e-9 && p.icmsRest === _dtP.icmsRest && p.pc === _dtP.pc);
+  const bate = Object.entries(DT_PRESETS).find(([, p]) => Math.abs(p.ibs - _dtP.ibs) < 1e-9 && p.icmsRest === _dtP.icmsRest && p.pc === _dtP.pc);
   _dtP.preset = bate ? bate[0] : 'personalizado'; document.getElementById('dt-preset').value = _dtP.preset;
   dtSalvar(); dtRender();
 }
