@@ -1,4 +1,4 @@
-/*! Motor de Frete v1.6.2 — PortoEx — gerado em 18/12/2026 08:20 por build.py (nao editar: mude src/ e rode o build) */
+/*! Motor de Frete v1.6.3 — PortoEx — gerado em 18/12/2026 08:37 por build.py (nao editar: mude src/ e rode o build) */
 (function () {
 'use strict';
 
@@ -6,7 +6,7 @@
 // nucleo.js — Motor de Frete: configuracao, banco (Supabase), permissao e utilidades.
 // Primeiro arquivo do pacote; os demais usam estas funcoes/variaveis globais.
 
-const MF = { cfg: {}, versao: '1.6.2', build: '18/12/2026 08:20', linhasCache: null };
+const MF = { cfg: {}, versao: '1.6.3', build: '18/12/2026 08:37', linhasCache: null };
 // Endereco deste script (dist/motor-frete.js): arquivos de apoio, como cidaten-trechos.json, ficam na mesma pasta.
 const MF_SCRIPT_URL = (document.currentScript && document.currentScript.src) || '';
 
@@ -3768,6 +3768,17 @@ async function rjMontarProposta(tab, nova, cli) {
   });
   tab1.appendChild(hr);
   grupos.forEach((g, i) => tab1.appendChild(linha(i % 2 ? p2 : p1, [g.itens.map(i => i.nome + (i.tde ? ` (TDE R$ ${fmt(i.tde)})` : '')).join(' · '), fmt(g.n.minimo), fmt(g.n.exc), fmt(g.n.adv * 100, 3) + '%', fmt(g.n.ped)], true)));
+  // item 14 das generalidades (logo abaixo do 13): CBS e IBS
+  const c13 = els(doc, 'tc').find(c => txt(c).trim() === '13.');
+  if (c13) {
+    const tr13 = c13.parentNode, prox = tr13.nextSibling && [...(function* () { let n = tr13.nextSibling; while (n) { if (n.localName === 'tr') { yield n; return; } n = n.nextSibling; } })()][0];
+    const cs13 = filhos(tr13, 'tc'), csP = prox ? filhos(prox, 'tc') : [], i13 = cs13.indexOf(c13);
+    if (csP[i13] && csP[i13 + 1]) {
+      const poe = (alvo, modelo, valor) => { const p = semIds(filhos(modelo, 'p')[0].cloneNode(true)); filhos(alvo, 'p').forEach(x => x.remove()); alvo.appendChild(p); const ts = els(p, 't'); ts[0].textContent = valor; ts.slice(1).forEach(x => { x.textContent = ''; }); };
+      poe(csP[i13], c13, '14.');
+      poe(csP[i13 + 1], cs13[i13 + 1], 'CBS e IBS (Reforma Tributaria): os valores desta proposta nao incluem a CBS (Contribuicao sobre Bens e Servicos) e o IBS (Imposto sobre Bens e Servicos). Esses tributos serao acrescidos ao valor do frete e destacados no documento fiscal, conforme a legislacao vigente a epoca da prestacao do servico (EC 132/2023 e LC 214/2025), observadas as aliquotas e regras do periodo de transicao.');
+    }
+  }
   // pedágio das generalidades acompanha a tabela (quando é o mesmo valor em todas as zonas)
   const peds = [...new Set(grupos.map(g => g.n.ped))];
   if (peds.length === 1) els(doc, 't').filter(x => /^R\$\s*[\d.]+,\d+\s+por fra/.test(x.textContent.trim())).forEach(x => { x.textContent = x.textContent.replace(/R\$\s*[\d.]+,\d+/, 'R$ ' + fmt(peds[0])).replace(/fracao de \d+ kg/, `fracao de ${tab.fracao} kg`); });
