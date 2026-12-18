@@ -20,7 +20,7 @@ let _rjAnalises = [];         // índice das análises salvas: [{ id, nome, tabe
 let _rjAnaliseId = '';        // análise salva que está aberta ('' = ainda não salva)
 let _rjLegado = [];           // tabelas salvas na v1.5.0 (sem histórico): aparecem no menu como "só tabela"
 const _rjAj = { min: 0, exc: 0, adv: 0, ped: 0, tde: 0 };   // reajuste (%) por item da tabela
-let _rjAjZona = {};           // reajuste extra (%) por zona
+let _rjAjZona = {};           // reajuste (%) próprio de cada zona; zona sem valor aqui usa o reajuste geral
 let _rjDiv = 'manter';        // CT-e que não conferem: 'manter' (fora do reajuste) | 'prop' (mesma variação %)
 const _rjMeta = { eco: [10, 15], exp: [15, 20] };            // margem alvo (%) por serviço: mínimo e máximo
 let _rjPrepKey = '';
@@ -294,8 +294,8 @@ function rjPreparar() {
 function rjNovaTabela(t) {
   const out = {};
   t.zonas.forEach(z => {
-    const e = 1 + (_rjAjZona[z.nome] || 0) / 100, r = (v, pct, d) => rjR(v * (1 + pct / 100) * e, d);
-    out[z.nome] = { ...z, minimo: r(z.minimo, _rjAj.min, 2), exc: r(z.exc, _rjAj.exc, 2), adv: r(z.adv, _rjAj.adv, 5), ped: r(z.ped, _rjAj.ped, 2), tde: z.tde ? r(z.tde, _rjAj.tde, 2) : 0 };
+    const ov = _rjAjZona[z.nome], P = k => ov !== undefined ? ov : _rjAj[k], r = (v, k, d) => rjR(v * (1 + P(k) / 100), d);
+    out[z.nome] = { ...z, minimo: r(z.minimo, 'min', 2), exc: r(z.exc, 'exc', 2), adv: r(z.adv, 'adv', 5), ped: r(z.ped, 'ped', 2), tde: z.tde ? r(z.tde, 'tde', 2) : 0 };
   });
   return out;
 }
@@ -352,16 +352,16 @@ function rjSugestaoReal(chave, a, m) {
   return x;
 }
 
-// Sugestão POR ZONA: reajuste extra (%) da zona que leva a margem dos CT-e daquele serviço na zona até a meta m (fração).
-// É relativo ao reajuste geral já informado; aplicar = preencher o "Extra %" da zona. Newton sobre a margem real (tabela arredondada).
+// Sugestão POR ZONA: reajuste (%) da zona que leva a margem dos CT-e daquele serviço na zona até a meta m (fração).
+// Aplicar = preencher o reajuste da zona. Newton sobre a margem real (tabela arredondada).
 function rjSugZona(t, zona, grupo, m) {
   const cts = _ancBase.filter(c => c._rj && c._rj.zona === zona && c._rj.z && rjGrupo(c) === grupo);
   if (!cts.length) return null;
   const aval = e => {
     const salvo = _rjAjZona[zona];
-    if (e) _rjAjZona[zona] = e; else delete _rjAjZona[zona];
+    _rjAjZona[zona] = e;
     const nova = rjNovaTabela(t);
-    if (salvo) _rjAjZona[zona] = salvo; else delete _rjAjZona[zona];
+    if (salvo !== undefined) _rjAjZona[zona] = salvo; else delete _rjAjZona[zona];
     let F = 0, L = 0; cts.forEach(c => { const r = rjAvalia(c, nova); F += r.F1; L += r.L1; });
     return L - m * F;   // zero = margem igual à meta
   };
@@ -385,12 +385,12 @@ function ancRjSugerirZonas() {
     const g = rjGrupoDominante(z.nome); if (!g) return;
     const meta = _rjMeta[g], e = rjSugZona(t, z.nome, g, (meta[0] + meta[1]) / 2 / 100);
     if (e === null) return;
-    const x = rjR(soSobe ? Math.max(0, e) : e, 2); if (x) novo[z.nome] = x;
+    novo[z.nome] = rjR(soSobe ? Math.max(0, e) : e, 2);
   });
-  _rjAjZona = novo; ancRjAtualizar();
+  _rjAjZona = { ..._rjAjZona, ...novo }; ancRjAtualizar();
 }
 function ancRjLimparZonas() { _rjAjZona = {}; ancRjAtualizar(); }
-function ancRjAplicarZona(zona, x) { x = rjR(x, 2); if (x) _rjAjZona[zona] = x; else delete _rjAjZona[zona]; ancRjAtualizar(); }
+function ancRjAplicarZona(zona, x) { _rjAjZona[zona] = rjR(x, 2); ancRjAtualizar(); }
 
 // ---------- tela ----------
 function ancRjMudou() { _rjAj.min = rjNum('rj-min'); _rjAj.exc = rjNum('rj-exc'); _rjAj.adv = rjNum('rj-adv'); _rjAj.ped = rjNum('rj-ped'); _rjAj.tde = rjNum('rj-tde'); ancRjMeta(); }
@@ -398,10 +398,10 @@ function ancRjMeta() {
   _rjMeta.eco = [rjNum('rj-eco-min'), rjNum('rj-eco-max')]; _rjMeta.exp = [rjNum('rj-exp-min'), rjNum('rj-exp-max')];
   _rjDiv = document.getElementById('rj-div').value; ancRjAtualizar();
 }
-function ancRjTodos(v) { RJ_ITENS.forEach(([k]) => { document.getElementById('rj-' + k).value = v; }); ancRjMudou(); }
+function ancRjTodos(v) { _rjAjZona = {}; RJ_ITENS.forEach(([k]) => { document.getElementById('rj-' + k).value = v; }); ancRjMudou(); }
 function ancRjUsar(x) { ancRjTodos(String(rjR(x, 2)).replace('.', ',')); document.getElementById('rj-todos').value = String(rjR(x, 2)).replace('.', ','); }
 function ancRjZerar() { document.getElementById('rj-todos').value = ''; _rjAjZona = {}; ancRjTodos(''); }
-function ancRjZona(zona, v) { const x = freteNum(v) || 0; if (x) _rjAjZona[zona] = x; else delete _rjAjZona[zona]; ancRjAtualizar(); }
+function ancRjZona(zona, v) { const x = String(v).trim() === '' ? null : freteNum(v); if (x === null) delete _rjAjZona[zona]; else _rjAjZona[zona] = x; ancRjAtualizar(); }
 function ancRjAtualizar() { if (_ancAba === 'reaj') ancRenderReaj(); }
 
 function ancRenderReaj() {
@@ -448,23 +448,24 @@ function ancRenderReaj() {
     `</tbody></table><div style="font-size:.72rem;color:#64748b;margin-top:6px">Líquido novo = frete novo − custos (coleta, entrega, transferência, seguro, outros: não mudam) − ICMS, impostos e comissão (acompanham o frete). Não considera perda de volume com o aumento. Clique numa sugestão para aplicar o reajuste em todos os itens.</div></div>`;
 
   // 3) por zona: resultado e sugestão de reajuste de cada zona (o reajuste pode ser diferente por zona)
-  const zl = t.zonas.filter(z => zonas[z.nome]).sort((a, b) => zonas[b.nome].n - zonas[a.nome].n);
+  const zl = t.zonas.slice().sort((a, b) => ((zonas[b.nome] || {}).n || 0) - ((zonas[a.nome] || {}).n || 0));
+  const geral = RJ_ITENS.map(([k]) => _rjAj[k]), geralTxt = geral.every(v => v === geral[0]) ? String(geral[0]).replace('.', ',') : 'itens';
   const sugZ = z => ['eco', 'exp'].map(gr => {
     const nz = _ancBase.filter(c => c._rj && c._rj.zona === z.nome && c._rj.z && rjGrupo(c) === gr).length; if (!nz) return '';
-    const meta = _rjMeta[gr], f = (m, rot) => { const e = rjSugZona(t, z.nome, gr, m / 100); return e === null ? '' : `<a style="cursor:pointer;color:var(--primary-light);text-decoration:underline" title="Preenche o Extra % desta zona" onclick="ancRjAplicarZona(this.getAttribute('data-z'),${e.toFixed(4)})" data-z="${cadEsc(z.nome)}">${rot}: ${e > 0 ? '+' : ''}${ancFmt(e, 2)}%</a>`; };
+    const meta = _rjMeta[gr], f = (m, rot) => { const e = rjSugZona(t, z.nome, gr, m / 100); return e === null ? '' : `<a style="cursor:pointer;color:var(--primary-light);text-decoration:underline" title="Preenche o reajuste desta zona" onclick="ancRjAplicarZona(this.getAttribute('data-z'),${e.toFixed(4)})" data-z="${cadEsc(z.nome)}">${rot}: ${e > 0 ? '+' : ''}${ancFmt(e, 2)}%</a>`; };
     return `<div><b>${RJ_GRUPOS[gr]}</b> (${nz}${nz < 5 ? ' ⚠' : ''}): ${[f(meta[0], meta[0] + '%'), f((meta[0] + meta[1]) / 2, 'meio'), f(meta[1], meta[1] + '%')].filter(Boolean).join(' · ')}</div>`;
   }).join('');
   h += `<div class="table-card" style="margin-bottom:12px;overflow-x:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><h3 style="margin:0">3. Por zona da tabela — reajuste de cada zona</h3>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.76rem"><label style="display:flex;align-items:center;gap:4px"><input id="rj-up" type="checkbox" ${document.getElementById('rj-up').checked ? 'checked' : ''}> só aumentar</label>
     <button class="cad-btn" type="button" style="padding:5px 10px;font-size:.76rem" onclick="ancRjSugerirZonas()">⚡ Sugerir por zona (meio da meta)</button>
-    <button class="cad-btn" type="button" style="background:var(--gray);padding:5px 10px;font-size:.76rem" onclick="ancRjLimparZonas()">Limpar zonas</button></div></div>
-    <table class="anc-compacta"><thead><tr><th>Zona</th><th style="${R}">CT-e</th><th style="${R}">Fat. atual</th><th style="${R}">Margem atual</th><th>Sugestão de reajuste da zona para a meta (extra sobre o reajuste geral)</th><th style="${R}">Extra %</th><th style="${R}">Fat. novo</th><th style="${R}">Margem nova</th><th style="${R}">Ganho (R$)</th></tr></thead><tbody>` +
-    zl.map(z => { const a = zonas[z.nome], m0 = mg(a.L0, a.F0), m1 = mg(a.L1, a.F1);
-      return `<tr><td>${cadEsc(z.nome)}</td><td style="${R}">${a.n}</td><td style="${R}">${int(a.F0)}</td><td style="${R};${verm(m0)}">${ancPct(m0)}</td>
+    <button class="cad-btn" type="button" style="background:var(--gray);padding:5px 10px;font-size:.76rem" onclick="ancRjLimparZonas()">Todas voltam ao geral</button></div></div>
+    <table class="anc-compacta"><thead><tr><th>Zona</th><th style="${R}">CT-e</th><th style="${R}">Fat. atual</th><th style="${R}">Margem atual</th><th>Sugestão de reajuste da zona para a meta</th><th style="${R}" title="Vazio = usa o reajuste geral">Reajuste % da zona</th><th style="${R}">Fat. novo</th><th style="${R}">Margem nova</th><th style="${R}">Ganho (R$)</th></tr></thead><tbody>` +
+    zl.map(z => { const a = zonas[z.nome] || null, m0 = a ? mg(a.L0, a.F0) : 0, m1 = a ? mg(a.L1, a.F1) : 0, tem = _rjAjZona[z.nome] !== undefined;
+      return `<tr><td>${cadEsc(z.nome)}</td><td style="${R}">${a ? a.n : 0}</td><td style="${R}">${a ? int(a.F0) : '—'}</td><td style="${R};${a ? verm(m0) : ''}">${a ? ancPct(m0) : '—'}</td>
         <td style="white-space:normal;line-height:1.25">${sugZ(z)}</td>
-        <td style="${R}"><input type="text" class="rj-pct" value="${_rjAjZona[z.nome] ? String(_rjAjZona[z.nome]).replace('.', ',') : ''}" placeholder="0" onchange="ancRjZona(this.getAttribute('data-z'),this.value)" data-z="${cadEsc(z.nome)}"></td>
-        <td style="${R}">${int(a.F1)}</td><td style="${R};${verm(m1)}">${ancPct(m1)}</td><td style="${R};color:${a.L1 - a.L0 >= 0 ? '#15803d' : '#dc2626'}">${(a.L1 - a.L0 >= 0 ? '+' : '') + int(a.L1 - a.L0)}</td></tr>`; }).join('') +
-    `</tbody></table><div style="font-size:.72rem;color:#64748b;margin-top:6px">Cada zona tem o seu reajuste: a sugestão leva a margem dos CT-e daquele serviço, naquela zona, até a meta (⚠ = menos de 5 CT-e na zona: amostra pequena). O "Extra %" soma-se (multiplica) ao reajuste geral acima e entra na tabela reajustada exportada.</div></div>`;
+        <td style="${R}"><input type="text" class="rj-pct" value="${tem ? String(_rjAjZona[z.nome]).replace('.', ',') : ''}" placeholder="${geralTxt}" style="${tem ? 'border-color:#2563eb;background:#eff6ff' : ''}" onchange="ancRjZona(this.getAttribute('data-z'),this.value)" data-z="${cadEsc(z.nome)}"></td>
+        <td style="${R}">${a ? int(a.F1) : '—'}</td><td style="${R};${a ? verm(m1) : ''}">${a ? ancPct(m1) : '—'}</td><td style="${R};${a ? 'color:' + (a.L1 - a.L0 >= 0 ? '#15803d' : '#dc2626') : ''}">${a ? (a.L1 - a.L0 >= 0 ? '+' : '') + int(a.L1 - a.L0) : '—'}</td></tr>`; }).join('') +
+    `</tbody></table><div style="font-size:.72rem;color:#64748b;margin-top:6px">Cada zona tem o seu reajuste (ou desconto, com valor negativo). O campo "Todos os itens" acima replica o mesmo % para todas as zonas; depois é só alterar a zona que precisa de um valor diferente (fica destacada em azul; apagar o campo devolve a zona ao geral). A sugestão leva a margem dos CT-e daquele serviço, naquela zona, até a meta (⚠ = menos de 5 CT-e: amostra pequena). Zonas sem CT-e no histórico também podem ser reajustadas; o valor entra na tabela reajustada e na proposta.</div></div>`;
 
   // 4) nova tabela
   h += `<div class="table-card" style="overflow-x:auto"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="margin:0">4. Tabela reajustada (valores arredondados como no Brudam)</h3><button class="cad-btn" type="button" style="background:var(--green)" onclick="ancRjExportarTabela()">📥 Exportar tabela reajustada (Excel)</button></div>
