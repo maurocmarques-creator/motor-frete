@@ -23,14 +23,14 @@ const DT_PRESETS = {
   a2032: { rot: '2032: IBS 40% · ICMS 60%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.4, icmsRest: 60, pc: 0 },
   a2033: { rot: '2033: regime pleno (IBS 100%, sem ICMS)', cbs: DT_REF.cbs, ibs: DT_REF.ibs, icmsRest: 0, pc: 0 },
 };
-const DT_DEF = { preset: 'a2027', cbs: DT_PRESETS.a2027.cbs, ibs: DT_PRESETS.a2027.ibs, red: 0, modo: 1, icmsRest: 100, icmsInc: 1, pc: 0, cpp: 0.9, ir: 34, cred: 0 };
+const DT_DEF = { preset: 'a2027', cbs: DT_PRESETS.a2027.cbs, ibs: DT_PRESETS.a2027.ibs, red: 0, modo: 1, icmsRest: 100, icmsInc: 1, pc: 0, cpp: 0.9, ir: 34, cred: 10.5 };
 let _dtP = { ...DT_DEF };
 let _dtIniciou = false;
 let _dtLinhas = [];     // linhas calculadas { c, F0, F1, h, a, b }
 let _dtPg = 0;
 const DT_PG = 100;
 
-function dtChave() { return 'mf_dre_trib2_' + ((MF.cfg && MF.cfg.projeto) || 'motor'); }
+function dtChave() { return 'mf_dre_trib3_' + ((MF.cfg && MF.cfg.projeto) || 'motor'); }
 function dtSalvar() { try { localStorage.setItem(dtChave(), JSON.stringify(_dtP)); } catch (e) { /* sem armazenamento */ } }
 function dtNum(id, pad) { const el = document.getElementById(id); const v = el ? freteNum(el.value) : null; return v === null ? pad : v; }
 
@@ -51,8 +51,7 @@ function dtCalc(c, F, Q) {
   else { bc = B / (1 - aI); icms = bc * aI; fat = bc + cbs + ibs; }
   const pcv = Q.pc ? ti * (fat - cbs - ibs) : 0;                              // PIS/COFINS (só enquanto existirem)
   const cpp = fat * Q.cpp / 100;
-  const terc = coleta + entrega + transf;
-  const cred = terc * Q.cred / 100 * (rc + ri) / (1 + rc + ri);              // crédito de IBS/CBS sobre custos de terceiros
+  const cred = (entrega + transf) * Q.cred / 100;                             // crédito de IBS+CBS: (custo de transferência + custo de entrega) × alíquota de crédito
   const ded = icms + cbs + ibs + pcv + cpp;
   const rl = fat - ded + cred;                                                // receita líquida
   const com = tc * (fat - cbs - ibs);                                         // comissão: mesma base do frete de hoje
@@ -107,7 +106,7 @@ function dtDreLinhas(Q) {
     { campo: '(−) PIS/COFINS', f: Q.pc ? 'alíquota de hoje do CT-e × faturamento sem IBS/CBS' : 'extintos (substituídos pela CBS)', k: 'pcv', neg: true },
     { campo: '(−) CPP', f: `faturamento × ${pc(Q.cpp)}`, k: 'cpp', neg: true },
     { campo: '= Total de deduções', f: '', k: 'ded', neg: true, fin: true },
-    { campo: '(+) Créditos de IBS/CBS', f: `custos de terceiros × ${ancFmt(Q.cred, 0)}% que gera crédito × alíquota ÷ (1 + alíquota)`, k: 'cred' },
+    { campo: '(+) Créditos de IBS/CBS', f: `(custo de transferência + custo de entrega) × ${ancFmt(Q.cred, 2)}% (IBS e CBS)`, k: 'cred' },
     { campo: '= RECEITA LÍQUIDA', f: 'faturamento − deduções + créditos', k: 'rl', fin: true },
     { sec: 'Custos operacionais (do CT-e na tela 147, sem tributos)' },
     { campo: '(−) Coleta', f: '', k: 'coleta', neg: true },
