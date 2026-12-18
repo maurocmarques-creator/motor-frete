@@ -10,6 +10,7 @@ const MF_ABAS_CARREGAR = {
   'simulador': () => carregarSimulador(),
   'auditoria': () => carregarAuditoria(),
   'analise-custo': () => carregarAnaliseCusto(),
+  'dre-trib': () => carregarDreTrib(),
 };
 
 const MF_CADASTROS = [
@@ -39,6 +40,7 @@ function mfMontarHtml(abas) {
     ${abas.includes('simulador') ? `<div class="mf-tab" data-mf="simulador" onclick="mfMostrar('simulador')">🧮 Simulador</div>` : ''}
     ${abas.includes('auditoria') ? `<div class="mf-tab" data-mf="auditoria" id="tab-btn-auditoria" style="display:none" onclick="mfMostrar('auditoria')">🔍 Auditoria</div>` : ''}
     ${abas.includes('analise-custo') ? `<div class="mf-tab" data-mf="analise-custo" onclick="mfMostrar('analise-custo')">📊 Análise de custo</div>` : ''}
+    ${abas.includes('analise-custo') ? `<div class="mf-tab" data-mf="dre-trib" onclick="mfMostrar('dre-trib')">📑 DRE Tributação</div>` : ''}
     ${abas.includes('analise-custo') ? `<div class="mf-tab mf-menu" onclick="this.classList.toggle('aberto')">📂 Análise de Tabela ▾
       <div class="mf-sub" id="mf-sub-analises"><div class="mf-subitem" onclick="event.stopPropagation();ancRjNova()">➕ Nova análise</div></div></div>` : ''}
     <span class="mf-versao" id="mf-versao" title="Verificando se há versão mais nova...">Motor de Frete v${MF.versao} · atualizado em ${MF.build}</span>
@@ -48,7 +50,7 @@ function mfMontarHtml(abas) {
   tmp.innerHTML = MF_PAINEIS;
   tmp.querySelectorAll('.mf-painel').forEach(p => {
     const id = p.id.replace(/^tab-/, '');
-    const aba = id.startsWith('cad-') ? 'cadastro' : id;
+    const aba = id.startsWith('cad-') ? 'cadastro' : id === 'dre-trib' ? 'analise-custo' : id;   // a DRE Tributação aparece junto com a Análise de custo
     if (!abas.includes(aba)) p.remove();
   });
   return `<div class="mf">${nav}<div class="mf-corpo">${tmp.innerHTML}</div></div>`;

@@ -305,3 +305,40 @@
     <div id="anc-rodape" style="font-size:.75rem;color:#64748b;margin-top:8px"></div>
   </div>
 </div>
+
+<!-- TAB: DRE COM A NOVA TRIBUTACAO (IBS/CBS); logica em dre-tributacao.js; usa os dados da Analise de custo e da aba Reajuste -->
+<div id="tab-dre-trib" class="mf-painel">
+  <div class="table-card" style="margin-bottom:12px">
+    <h3 style="margin:0 0 6px">DRE com a nova tributação (IBS/CBS) — hoje × tabela atual × com reajuste</h3>
+    <div style="font-size:.76rem;color:#64748b;margin-bottom:10px">Monta o DRE de cada CT-e do histórico (tela 147 da Análise de custo) com as regras da reforma tributária e mostra lado a lado: <b>hoje</b>, a <b>nova tributação com a tabela atual</b> e a <b>nova tributação com o reajuste</b> da aba Reajuste de tabela. Clique no CT-e para ver o DRE campo a campo. Esta tela só lê os dados: não altera as outras abas.</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+      <label style="font-size:.74rem;color:#64748b;display:flex;flex-direction:column;gap:2px">Cenário / ano da transição
+        <select id="dt-preset" onchange="ancDtPreset(this.value)" style="min-width:330px"></select></label>
+      <label style="font-size:.74rem;color:#64748b;display:flex;flex-direction:column;gap:2px">Serviço
+        <select id="dt-serv" onchange="ancDtMudou()"><option value="">Todos</option><option value="eco">Econômico</option><option value="exp">Expresso</option><option value="out">Outros</option></select></label>
+      <label style="font-size:.78rem;display:flex;align-items:center;gap:5px;padding-bottom:6px"><input id="dt-fm" type="checkbox" checked onchange="ancDtMudou()"> Incluir frete mínimo</label>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+      <label style="font-size:.72rem;color:#64748b;display:flex;flex-direction:column;gap:2px">CBS % (por fora)<input id="dt-cbs" class="rj-pct" type="text" onchange="ancDtMudou()"></label>
+      <label style="font-size:.72rem;color:#64748b;display:flex;flex-direction:column;gap:2px">IBS % (por fora)<input id="dt-ibs" class="rj-pct" type="text" onchange="ancDtMudou()"></label>
+      <label style="font-size:.72rem;color:#64748b;display:flex;flex-direction:column;gap:2px" title="Redução de alíquota de IBS/CBS, se houver para o serviço (0 = alíquota cheia)">Redução IBS/CBS %<input id="dt-red" class="rj-pct" type="text" onchange="ancDtMudou()"></label>
+      <label style="font-size:.72rem;color:#64748b;display:flex;flex-direction:column;gap:2px" title="Parte do ICMS que ainda existe no ano (100% até 2028; 90, 80, 70, 60% de 2029 a 2032; 0% em 2033)">ICMS que resta %<input id="dt-icms" class="rj-pct" type="text" onchange="ancDtMudou()"></label>
+      <label style="font-size:.72rem;color:#64748b;display:flex;flex-direction:column;gap:2px" title="Define quem absorve o IBS/CBS">Preço ao cliente<select id="dt-modo" onchange="ancDtMudou()"><option value="1">Mantém o frete de hoje (tributo sai da receita)</option><option value="0">Soma IBS/CBS por fora (cliente paga mais)</option></select></label>
+      <label style="font-size:.72rem;color:#64748b;display:flex;flex-direction:column;gap:2px">IBS/CBS na base do ICMS?<select id="dt-inc" onchange="ancDtMudou()"><option value="1">Sim (padrão do DRE do projeto)</option><option value="0">Não</option></select></label>
+      <label style="font-size:.72rem;color:#64748b;display:flex;flex-direction:column;gap:2px">PIS/COFINS existem?<select id="dt-pc" onchange="ancDtMudou()"><option value="1">Sim (até 2026)</option><option value="0">Não (extintos a partir de 2027)</option></select></label>
+      <label style="font-size:.72rem;color:#64748b;display:flex;flex-direction:column;gap:2px" title="CPP sobre a receita, se a empresa paga e ela não está no IMPOSTO da tela 147">CPP %<input id="dt-cpp" class="rj-pct" type="text" onchange="ancDtMudou()"></label>
+      <label style="font-size:.72rem;color:#64748b;display:flex;flex-direction:column;gap:2px">IRPJ+CSLL %<input id="dt-ir" class="rj-pct" type="text" onchange="ancDtMudou()"></label>
+      <label style="font-size:.72rem;color:#64748b;display:flex;flex-direction:column;gap:2px" title="Parte dos custos de coleta, entrega e transferência que vem de fornecedores que geram crédito de IBS/CBS (não cumulatividade)">Custos de terceiros com crédito %<input id="dt-cred" class="rj-pct" type="text" onchange="ancDtMudou()"></label>
+    </div>
+    <details style="margin-top:10px;font-size:.76rem;color:#475569"><summary style="cursor:pointer;font-weight:700">Regras e premissas usadas (confirmar com a assessoria tributária)</summary>
+      <ul style="margin:6px 0 0 18px;line-height:1.5">
+        <li><b>CBS e IBS</b> incidem “por fora” sobre o valor do serviço. <b>Preço ao cliente</b>: em “mantém o frete de hoje” o cliente paga o mesmo e o serviço encolhe para caber os novos tributos (visão de perda real); em “soma por fora” o frete sobe pelo valor de CBS/IBS (visão de repasse total).</li>
+        <li><b>ICMS</b> continua “por dentro” com a alíquota do próprio CT-e, só na parcela que resta no ano (100% até 2028; cai 10 pontos por ano de 2029 a 2032; extinto em 2033). A opção “IBS/CBS na base do ICMS” segue a premissa do DRE do projeto.</li>
+        <li><b>PIS/COFINS</b> deixam de existir a partir de 2027 (a CBS os substitui); “Hoje” usa a alíquota de IMPOSTO de cada CT-e na tela 147.</li>
+        <li><b>Alíquotas</b>: CBS 8,8% e IBS 17,7% são <b>estimativas</b> de referência (a fixação final é do Senado); 2026 é ano de teste (CBS 0,9% e IBS 0,1%, compensados) e por isso não tem cenário próprio. Ajuste os campos quando as alíquotas oficiais saírem.</li>
+        <li><b>Créditos</b> (não cumulatividade): padrão 0% dos custos de terceiros gerando crédito (conservador). Informe a parcela que realmente gera crédito para ver o efeito.</li>
+        <li><b>Custos</b> (coleta, entrega, transferência, seguro, outros) e a <b>comissão</b> vêm de cada CT-e da tela 147 e não mudam com o reajuste; o IRPJ+CSLL só incide se o resultado for positivo. Perda de volume com o reajuste não é considerada.</li>
+      </ul></details>
+  </div>
+  <div id="dt-res"></div>
+</div>
