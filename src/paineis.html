@@ -273,7 +273,7 @@
     <div id="rj-res"></div>
     <div class="table-card" style="margin-top:12px" id="rj-prop">
       <h3 style="margin-bottom:8px">5. Gerar proposta comercial</h3>
-      <div style="font-size:.78rem;color:#64748b;margin-bottom:8px">Usa o modelo Word da proposta: os preços das tabelas <b>ECONÔMICO</b> e <b>EXPRESSO</b> são multiplicados pelo % de cada serviço (em branco = o reajuste calculado acima) e o cabeçalho do cliente é preenchido.</div>
+      <div style="font-size:.78rem;color:#64748b;margin-bottom:8px">Usa o modelo Word da proposta e coloca nela a <b>tabela reajustada do cliente</b> (a da seção 4: mínimo, excedente, advalorem, pedágio e TDE), com as zonas de mesma tarifa numa linha só e as cidades de cada zona. Preenche o cabeçalho do cliente.</div>
       <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px">
         <div><label style="font-size:.7rem;color:#64748b;display:block">Modelo da proposta (.docx)</label><input type="file" accept=".docx" onchange="ancRjModeloArquivo(this)" style="font-size:.78rem"></div>
         <div id="rj-modelo-info" style="font-size:.78rem"></div>
@@ -283,8 +283,6 @@
         <div><label style="font-size:.7rem;color:#64748b;display:block">Cliente</label><input id="rj-p-cli" type="text" style="width:220px"></div>
         <div><label style="font-size:.7rem;color:#64748b;display:block">CNPJ</label><input id="rj-p-cnpj" type="text" style="width:150px"></div>
         <div><label style="font-size:.7rem;color:#64748b;display:block">Validade</label><input id="rj-p-val" type="date"></div>
-        <div><label style="font-size:.7rem;color:#64748b;display:block">Econômico %</label><input id="rj-p-eco" type="text" class="rj-pct" style="width:120px"></div>
-        <div><label style="font-size:.7rem;color:#64748b;display:block">Expresso %</label><input id="rj-p-exp" type="text" class="rj-pct" style="width:120px"></div>
         <button class="cad-btn" type="button" onclick="ancRjGerarProposta()">📄 Gerar proposta (.docx)</button>
       </div>
       <div id="rj-prop-msg" style="font-size:.78rem;margin-top:8px"></div>
