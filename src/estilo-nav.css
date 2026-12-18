@@ -3,7 +3,7 @@
 .mf-tab:hover{color:#fff}
 .mf-tab.ativo{color:#fff;border-bottom-color:var(--accent)}
 .mf-menu{position:relative}
-.mf-sub{display:none;position:absolute;top:100%;left:0;z-index:60;background:#fff;border:1px solid var(--border);border-radius:0 0 8px 8px;box-shadow:var(--shadow);min-width:170px;padding:4px 0}
+.mf-sub{max-height:70vh;overflow:auto;display:none;position:absolute;top:100%;left:0;z-index:60;background:#fff;border:1px solid var(--border);border-radius:0 0 8px 8px;box-shadow:var(--shadow);min-width:170px;padding:4px 0}
 .mf-menu:hover .mf-sub,.mf-menu.aberto .mf-sub{display:block}
 .mf-subitem{padding:9px 16px;font-size:.82rem;font-weight:600;color:var(--primary);cursor:pointer;white-space:nowrap}
 .mf-subitem:hover{background:var(--light)}

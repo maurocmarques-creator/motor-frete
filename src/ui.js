@@ -39,6 +39,8 @@ function mfMontarHtml(abas) {
     ${abas.includes('simulador') ? `<div class="mf-tab" data-mf="simulador" onclick="mfMostrar('simulador')">🧮 Simulador</div>` : ''}
     ${abas.includes('auditoria') ? `<div class="mf-tab" data-mf="auditoria" id="tab-btn-auditoria" style="display:none" onclick="mfMostrar('auditoria')">🔍 Auditoria</div>` : ''}
     ${abas.includes('analise-custo') ? `<div class="mf-tab" data-mf="analise-custo" onclick="mfMostrar('analise-custo')">📊 Análise de custo</div>` : ''}
+    ${abas.includes('analise-custo') ? `<div class="mf-tab mf-menu" onclick="this.classList.toggle('aberto')">📂 Análise de Tabela ▾
+      <div class="mf-sub" id="mf-sub-analises"><div class="mf-subitem" onclick="event.stopPropagation();ancRjNova()">➕ Nova análise</div></div></div>` : ''}
     <span class="mf-versao" id="mf-versao" title="Verificando se há versão mais nova...">Motor de Frete v${MF.versao} · atualizado em ${MF.build}</span>
   </nav>`;
   // So entram as telas das abas pedidas
@@ -71,7 +73,7 @@ async function mfIniciar(cfg) {
   MF.linhasCache = null;
   const p = cfg.projeto;
   const ch = Object.assign({
-    servicos: `${p}_servicos`, tabelas: `${p}_tabelas`, trechos: `${p}_trechos`, simulacoes: `${p}_simulacoes`, reajustes: `${p}_reajustes`,
+    servicos: `${p}_servicos`, tabelas: `${p}_tabelas`, trechos: `${p}_trechos`, simulacoes: `${p}_simulacoes`, reajustes: `${p}_reajustes`, analises: `${p}_analises`,
     icms: 'cadastro_icms', cidades: 'cadastro_cidades',   // compartilhadas entre projetos
   }, cfg.chaves || {});
   CAD_SERVICOS_KEY = ch.servicos;
@@ -108,6 +110,7 @@ async function mfIniciar(cfg) {
   }
 
   mfVerificarVersao();   // sem await: não atrasa a tela
+  if (abas.includes('analise-custo')) ancRjCarregarIndice();   // menu Análise de Tabela (análises salvas)
   const pode = await cadPodeEditar();
   const btnAud = document.getElementById('tab-btn-auditoria');
   if (btnAud) btnAud.style.display = (pode || (cfg.auditoria && cfg.auditoria.publica)) ? '' : 'none';

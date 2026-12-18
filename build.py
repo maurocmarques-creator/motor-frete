@@ -76,7 +76,7 @@ Object.assign(window, {
   // auditoria
   audAplicarFiltros, audFiltrarStatus, audDetalhe, audAbrirSimulador, audExportar,
   // analise de custo (tela 147)
-  ancEscolheu, ancLimpar, ancRemoverArquivo, ancMultiAbrir, ancMultiRender, ancMultiToggle, ancMultiTodos, ancEscolheuZonas, ancEscolheuFMin, ancRjImportar, ancRjSelecionar, ancRjNome, ancRjSalvar, ancRjExcluir, ancRjMudou, ancRjMeta, ancRjTodos, ancRjUsar, ancRjZerar, ancRjZona, ancRjExportarTabela, ancRjExportarConc, ancMarcar, ancMarcarTodas, ancFMinLimpar, ancAba, ancZonasPadrao, ancAplicar, ancOrdenar, ancRenderEstat, ancExportar,
+  ancEscolheu, ancLimpar, ancRemoverArquivo, ancMultiAbrir, ancMultiRender, ancMultiToggle, ancMultiTodos, ancEscolheuZonas, ancEscolheuFMin, ancRjAbrir, ancRjNova, ancRjModeloArquivo, ancRjModeloRemover, ancRjGerarProposta, ancRjSugerirZonas, ancRjLimparZonas, ancRjAplicarZona, ancRjImportar, ancRjSelecionar, ancRjNome, ancRjSalvar, ancRjExcluir, ancRjMudou, ancRjMeta, ancRjTodos, ancRjUsar, ancRjZerar, ancRjZona, ancRjExportarTabela, ancRjExportarConc, ancMarcar, ancMarcarTodas, ancFMinLimpar, ancAba, ancZonasPadrao, ancAplicar, ancOrdenar, ancRenderEstat, ancExportar,
 });
 """
 

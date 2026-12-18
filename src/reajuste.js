@@ -13,15 +13,19 @@
 //   à escolha); cidade fora da tabela -> fica fora. Assim o impacto só mostra o que a tabela explica de fato.
 // Resultado novo: frete novo - custos (que não mudam) - ICMS, impostos e comissão (que acompanham o frete).
 
-let _rjTabelas = [];          // tabelas guardadas (e a recém importada, ainda não salva)
+let _rjTabelas = [];          // tabela(s) em uso nesta sessão (a importada ou a da análise aberta)
 let _rjSelId = '';
-let _rjCarregou = false;
-let _rjLocal = false;         // true = sem permissão/banco: tabelas só neste navegador
+let _rjLocal = false;         // true = sem permissão/banco: análises só neste navegador
+let _rjAnalises = [];         // índice das análises salvas: [{ id, nome, tabela, cte, zonas, atualizadoEm }]
+let _rjAnaliseId = '';        // análise salva que está aberta ('' = ainda não salva)
+let _rjLegado = [];           // tabelas salvas na v1.5.0 (sem histórico): aparecem no menu como "só tabela"
 const _rjAj = { min: 0, exc: 0, adv: 0, ped: 0, tde: 0 };   // reajuste (%) por item da tabela
 let _rjAjZona = {};           // reajuste extra (%) por zona
 let _rjDiv = 'manter';        // CT-e que não conferem: 'manter' (fora do reajuste) | 'prop' (mesma variação %)
 const _rjMeta = { eco: [10, 15], exp: [15, 20] };            // margem alvo (%) por serviço: mínimo e máximo
 let _rjPrepKey = '';
+let _rjPct = { eco: null, exp: null };   // variação do frete (%) de cada serviço no cálculo atual
+let _rjModelo = null;                    // modelo da proposta (.docx) guardado: { nome, b64 }
 const RJ_GRUPOS = { eco: 'Econômico', exp: 'Expresso', out: 'Outros serviços' };
 const RJ_ITENS = [['min', 'Mínimo'], ['exc', 'Excedente (R$/kg)'], ['adv', 'Advalorem'], ['ped', 'Pedágio'], ['tde', 'TDE']];
 
@@ -32,38 +36,70 @@ function rjR(v, d) { return Math.round(v * 10 ** d + 1e-9) / 10 ** d; }
 const rjFmtPct = v => (v || v === 0) ? ancFmt(v, 2) + '%' : '';
 
 // ---------- banco ----------
-function rjChave() { return (MF.chaves && MF.chaves.reajustes) || `${(MF.cfg && MF.cfg.projeto) || 'motor'}_reajustes`; }
-async function rjLerBanco() {
+// Uma análise salva = tabela do cliente + histórico (tela 147) + relatório de frete mínimo + minutas desmarcadas + filtros e reajuste.
+// Cada análise é um documento próprio (<projeto>_analise_<id>, comprimido) e há um índice leve (<projeto>_analises) para o menu.
+function rjProj() { return (MF.cfg && MF.cfg.projeto) || 'motor'; }
+function rjChaveIdx() { return (MF.chaves && MF.chaves.analises) || `${rjProj()}_analises`; }
+function rjChaveDados(id) { return `${rjChaveIdx()}_${id}`; }
+function rjChaveLegado() { return (MF.chaves && MF.chaves.reajustes) || `${rjProj()}_reajustes`; }
+async function rjLer(chave, vazio) {
   try {
     const db = getDb(); if (!db) throw new Error('sem banco');
-    const { data, error } = await db.from('app_config').select('value').eq('key', rjChave()).maybeSingle();
+    const { data, error } = await db.from('app_config').select('value').eq('key', chave).maybeSingle();
     if (error) throw error;
-    return Array.isArray(data && data.value) ? data.value : [];
+    if (data && data.value !== undefined && data.value !== null) return data.value;
+    const loc = localStorage.getItem('mf_' + chave);   // salvo só neste navegador (sem permissão de edição)
+    return loc ? JSON.parse(loc) : vazio;
   } catch (e) {
-    _rjLocal = true;
-    try { return JSON.parse(localStorage.getItem('mf_' + rjChave()) || '[]'); } catch (e2) { return []; }
+    try { const loc = localStorage.getItem('mf_' + chave); return loc ? JSON.parse(loc) : vazio; } catch (e2) { return vazio; }
   }
 }
-async function rjGravarBanco(lista) {
+async function rjGravar(chave, valor) {
   if (!_rjLocal && await cadPodeEditar()) {
-    const { error } = await getDb().from('app_config').upsert({ key: rjChave(), value: lista, updated_at: new Date().toISOString() });
+    const { error } = await getDb().from('app_config').upsert({ key: chave, value: valor, updated_at: new Date().toISOString() });
     if (error) throw error;
     return 'banco';
   }
   _rjLocal = true;
-  localStorage.setItem('mf_' + rjChave(), JSON.stringify(lista));
+  try { localStorage.setItem('mf_' + chave, JSON.stringify(valor)); } catch (e) { throw new Error('sem espaço neste navegador para guardar o histórico (peça permissão de edição para salvar no banco)'); }
   return 'navegador';
 }
-const rjSalvas = () => _rjTabelas.filter(t => t.salva !== false).map(t => { const { salva, _v, ...o } = t; return o; });
+async function rjApagar(chave) {
+  try { if (!_rjLocal && await cadPodeEditar()) { const { error } = await getDb().from('app_config').delete().eq('key', chave); if (error) throw error; } } catch (e) { /* segue */ }
+  try { localStorage.removeItem('mf_' + chave); } catch (e) { /* segue */ }
+}
+// compressão (gzip + base64): o histórico de meses inteiros fica pequeno no banco
+async function rjComprimir(obj) {
+  const txt = JSON.stringify(obj);
+  if (!window.CompressionStream) return { z: 0, d: obj };
+  const buf = await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  const u8 = new Uint8Array(buf); let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return { z: 'gzip', d: btoa(s) };
+}
+async function rjDescomprimir(pacote) {
+  if (!pacote || pacote.z !== 'gzip') return pacote && pacote.d;
+  const bin = atob(pacote.d), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const txt = await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  return JSON.parse(txt);
+}
 
-async function ancRjCarregar() {
-  if (_rjCarregou) return;
-  _rjCarregou = true;
-  const naoSalvas = _rjTabelas.filter(x => x.salva === false);   // importada antes de a lista chegar do banco
-  _rjTabelas = (await rjLerBanco()).map(x => ({ ...x, salva: true })).concat(naoSalvas);
-  if (!_rjSelId && _rjTabelas.length) _rjSelId = _rjTabelas[0].id;
-  rjMontarSeletor();
-  ancRjAtualizar();
+// menu "Análise de Tabela": uma entrada por análise salva
+async function ancRjCarregarIndice() {
+  _rjAnalises = await rjLer(rjChaveIdx(), []);
+  _rjLegado = await rjLer(rjChaveLegado(), []);
+  if (!Array.isArray(_rjAnalises)) _rjAnalises = [];
+  if (!Array.isArray(_rjLegado)) _rjLegado = [];
+  rjMontarMenu();
+  ancRjModeloCarregar();
+}
+function rjMontarMenu() {
+  const el = document.getElementById('mf-sub-analises'); if (!el) return;
+  const item = (acao, rot, dica) => `<div class="mf-subitem" title="${cadEsc(dica || '')}" onclick="event.stopPropagation();${acao}">${rot}</div>`;
+  const lista = _rjAnalises.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(a => item(`ancRjAbrir('${a.id}')`, '📂 ' + cadEsc(a.nome), `${a.cte || 0} CT-e · salva em ${(a.atualizadoEm || '').slice(0, 10).split('-').reverse().join('/')}`))
+    .concat(_rjLegado.map(l => item(`ancRjAbrir('${l.id}')`, '📂 ' + cadEsc(l.nome) + ' <small>(só tabela)</small>', 'Tabela salva sem histórico')));
+  el.innerHTML = item('ancRjNova()', '➕ Nova análise') + (lista.length ? '<div style="border-top:1px solid var(--border);margin:4px 0"></div>' + lista.join('') : '<div style="padding:6px 16px;font-size:.74rem;color:#94a3b8">Nenhuma análise salva ainda</div>');
 }
 
 // ---------- importação da tabela ----------
@@ -110,10 +146,10 @@ async function ancRjImportar(input) {
     }
     const m = /TABELA\s*(\d+)/i.exec(f.name);
     const t = { id: novoId(), nome: m ? 'Tabela ' + m[1] : f.name.replace(/\.[^.]+$/, ''), arquivo: f.name, importadoEm: new Date().toISOString().slice(0, 10), franquia, fracao, zonas, cidades, salva: false };
-    _rjTabelas.push(t); _rjSelId = t.id; _rjPrepKey = '';
+    _rjTabelas.push(t); _rjSelId = t.id; _rjAnaliseId = _rjAnaliseId || ''; _rjPrepKey = '';
     info.style.color = '#64748b';
     rjMontarSeletor(); ancAplicar();
-    info.innerHTML += ` <b style="color:#b45309">Tabela ainda não salva — clique em "Salvar tabela".</b>`;
+    info.innerHTML += ` <b style="color:#b45309">Ainda não salva — clique em "Salvar análise" para guardar a tabela e o histórico.</b>`;
   } catch (e) { info.style.color = '#b91c1c'; info.textContent = 'Erro: ' + e.message; }
 }
 
@@ -127,22 +163,96 @@ function rjMontarSeletor() {
 }
 function ancRjSelecionar(id) { _rjSelId = id; _rjAjZona = {}; _rjPrepKey = ''; rjMontarSeletor(); ancAplicar(); }
 function ancRjNome(v) { const t = rjTab(); if (t) { t.nome = v.trim() || t.nome; rjMontarSeletor(); } }
+// "foto" de tudo o que a análise precisa para abrir sem importar nada
+function rjSnapshot() {
+  const t = rjTab(), q = id => document.getElementById(id), { salva, _v, ...tabela } = t;
+  return { v: 1, tabela,
+    linhas: _ancLinhas.map(({ zonas, _rj, ...o }) => o), hdr: _ancHdr, arquivos: _ancArquivos,
+    fmin: { info: _ancFMinInfo, minutas: [..._ancFMin] }, desm: [..._ancDesm],
+    filtros: { mes: q('anc-f-mes').value, excl: q('anc-f-excl').checked, sel: Object.fromEntries(Object.entries(_ancSel).map(([k, s]) => [k, [...s]])) },
+    reaj: { aj: { ..._rjAj }, zona: { ..._rjAjZona }, div: _rjDiv, meta: { eco: [..._rjMeta.eco], exp: [..._rjMeta.exp] }, tol: q('rj-tol').value, fm: q('rj-fm').checked } };
+}
 async function ancRjSalvar() {
   const t = rjTab(), info = document.getElementById('rj-info');
   if (!t) { info.style.color = '#b91c1c'; info.textContent = 'Importe uma tabela primeiro.'; return; }
   try {
-    t.salva = true;
-    const onde = await rjGravarBanco(rjSalvas());
-    rjMontarSeletor();
-    info.innerHTML += ` <b style="color:#15803d">✔ Tabela salva ${onde === 'banco' ? 'no banco' : 'neste navegador'}.</b>`;
-  } catch (e) { t.salva = false; info.style.color = '#b91c1c'; info.textContent = 'Erro ao salvar: ' + e.message; }
+    const nome = (document.getElementById('rj-nome').value || t.nome).trim() || t.nome;
+    t.nome = nome;
+    let id = _rjAnaliseId;
+    const outra = _rjAnalises.find(a => a.nome === nome && a.id !== id);
+    if (outra) { if (!confirm(`Já existe uma análise salva com o nome "${nome}". Substituir?`)) return; id = outra.id; }
+    if (!id) id = novoId();
+    info.style.color = '#64748b'; info.textContent = 'Salvando a tabela e o histórico...';
+    const pacote = await rjComprimir(rjSnapshot());
+    const onde = await rjGravar(rjChaveDados(id), pacote);
+    const entrada = { id, nome, tabela: t.nome, cte: _ancLinhas.length, zonas: t.zonas.length, atualizadoEm: new Date().toISOString() };
+    _rjAnalises = _rjAnalises.filter(a => a.id !== id).concat(entrada);
+    await rjGravar(rjChaveIdx(), _rjAnalises);
+    if (_rjLegado.some(l => l.id === t.id)) { _rjLegado = _rjLegado.filter(l => l.id !== t.id); await rjGravar(rjChaveLegado(), _rjLegado); }   // migra a tabela da v1.5.0
+    t.salva = true; _rjAnaliseId = id;
+    rjMontarMenu(); rjMontarSeletor();
+    document.getElementById('rj-info').innerHTML += ` <b style="color:#15803d">✔ Análise "${cadEsc(nome)}" salva ${onde === 'banco' ? 'no banco' : 'neste navegador'} (${_ancLinhas.length} CT-e). Para abrir depois: menu <i>Análise de Tabela</i>.</b>`;
+  } catch (e) { info.style.color = '#b91c1c'; info.textContent = 'Erro ao salvar: ' + e.message; }
 }
 async function ancRjExcluir() {
-  const t = rjTab(); if (!t) return;
-  if (!confirm(`Excluir a tabela "${t.nome}"?`)) return;
-  _rjTabelas = _rjTabelas.filter(x => x !== t); _rjSelId = _rjTabelas.length ? _rjTabelas[0].id : ''; _rjPrepKey = '';
-  try { await rjGravarBanco(rjSalvas()); } catch (e) { document.getElementById('rj-info').textContent = 'Erro ao excluir: ' + e.message; }
-  rjMontarSeletor(); ancAplicar();
+  const t = rjTab(), info = document.getElementById('rj-info');
+  if (!t && !_rjAnaliseId) return;
+  const salva = _rjAnaliseId ? _rjAnalises.find(a => a.id === _rjAnaliseId) : null;
+  if (!confirm(salva ? `Excluir a análise salva "${salva.nome}" (tabela e histórico)?` : `Tirar a tabela "${t.nome}" da tela?`)) return;
+  try {
+    if (salva) {
+      await rjApagar(rjChaveDados(salva.id));
+      _rjAnalises = _rjAnalises.filter(a => a.id !== salva.id); await rjGravar(rjChaveIdx(), _rjAnalises);
+    } else if (t && _rjLegado.some(l => l.id === t.id)) {
+      _rjLegado = _rjLegado.filter(l => l.id !== t.id); await rjGravar(rjChaveLegado(), _rjLegado);
+    }
+  } catch (e) { info.style.color = '#b91c1c'; info.textContent = 'Erro ao excluir: ' + e.message; return; }
+  _rjTabelas = _rjTabelas.filter(x => x !== t); _rjSelId = _rjTabelas.length ? _rjTabelas[0].id : ''; _rjAnaliseId = ''; _rjPrepKey = '';
+  rjMontarMenu(); rjMontarSeletor(); ancAplicar();
+}
+
+// abre uma análise salva: restaura tudo (tabela, histórico, frete mínimo, desmarcadas, filtros e reajuste) sem importar nada
+async function ancRjAbrir(id) {
+  mfMostrar('analise-custo');
+  const info = document.getElementById('rj-info');
+  const leg = _rjLegado.find(l => l.id === id);
+  _ancAba = 'reaj';
+  if (leg) {   // tabela da v1.5.0: só a tabela, o histórico segue o que estiver na tela
+    _rjTabelas = [{ ...leg, salva: true }]; _rjSelId = leg.id; _rjAnaliseId = ''; _rjAjZona = {}; _rjPrepKey = '';
+    rjMontarSeletor(); ancAplicar(); return;
+  }
+  try {
+    info.style.color = '#64748b'; info.textContent = 'Abrindo a análise...';
+    const pacote = await rjLer(rjChaveDados(id), null);
+    const d = await rjDescomprimir(pacote);
+    if (!d || !d.tabela) throw new Error('análise não encontrada');
+    _ancLinhas = d.linhas.map(c => ({ ...c, zonas: [] })); _ancHdr = d.hdr || []; _ancArquivos = d.arquivos || []; _ancOrd = null;
+    _ancFMin = new Set((d.fmin && d.fmin.minutas) || []); _ancFMinInfo = (d.fmin && d.fmin.info) || null; _ancDesm = new Set(d.desm || []);
+    _rjTabelas = [{ ...d.tabela, salva: true }]; _rjSelId = d.tabela.id; _rjAnaliseId = id; _rjPrepKey = '';
+    const rj = d.reaj || {}, q = i => document.getElementById(i);
+    Object.assign(_rjAj, { min: 0, exc: 0, adv: 0, ped: 0, tde: 0 }, rj.aj || {}); _rjAjZona = { ...(rj.zona || {}) };
+    q('rj-todos').value = '';
+    RJ_ITENS.forEach(([k]) => { q('rj-' + k).value = _rjAj[k] ? String(_rjAj[k]).replace('.', ',') : ''; });
+    if (rj.meta) { q('rj-eco-min').value = rj.meta.eco[0]; q('rj-eco-max').value = rj.meta.eco[1]; q('rj-exp-min').value = rj.meta.exp[0]; q('rj-exp-max').value = rj.meta.exp[1]; }
+    if (rj.tol !== undefined) q('rj-tol').value = rj.tol; q('rj-div').value = rj.div || 'manter'; q('rj-fm').checked = rj.fm !== false;
+    await ancMontarZonas();                       // trechos (Cidaten) de cada destino
+    ancMostrarArquivos(); ancMostrarFMin();
+    ancMontarFiltros(true);
+    const f = d.filtros || {};
+    Object.keys(_ancSel).forEach(k => { _ancSel[k] = new Set((f.sel && f.sel[k]) || []); });
+    ancMontarFiltros(false);
+    if (f.mes) q('anc-f-mes').value = f.mes;
+    if (f.excl !== undefined) q('anc-f-excl').checked = f.excl;
+    rjMontarSeletor(); ancRjMudou(); ancAplicar();
+    q('rj-info').innerHTML += ` <b style="color:#15803d">✔ Análise aberta: ${_ancLinhas.length} CT-e do histórico, sem importar nada.</b>`;
+  } catch (e) { info.style.color = '#b91c1c'; info.textContent = 'Erro ao abrir: ' + e.message; }
+}
+function ancRjNova() {
+  mfMostrar('analise-custo');
+  ancLimpar();
+  _rjTabelas = []; _rjSelId = ''; _rjAnaliseId = ''; _rjAjZona = {}; _rjPrepKey = '';
+  document.getElementById('rj-todos').value = ''; ancRjTodos('');
+  _ancAba = 'reaj'; rjMontarSeletor(); ancAplicar();
 }
 
 // ---------- cálculo ----------
@@ -232,6 +342,46 @@ function rjSugestaoReal(chave, a, m) {
   return x;
 }
 
+// Sugestão POR ZONA: reajuste extra (%) da zona que leva a margem dos CT-e daquele serviço na zona até a meta m (fração).
+// É relativo ao reajuste geral já informado; aplicar = preencher o "Extra %" da zona. Newton sobre a margem real (tabela arredondada).
+function rjSugZona(t, zona, grupo, m) {
+  const cts = _ancBase.filter(c => c._rj && c._rj.zona === zona && c._rj.z && rjGrupo(c) === grupo);
+  if (!cts.length) return null;
+  const aval = e => {
+    const salvo = _rjAjZona[zona];
+    if (e) _rjAjZona[zona] = e; else delete _rjAjZona[zona];
+    const nova = rjNovaTabela(t);
+    if (salvo) _rjAjZona[zona] = salvo; else delete _rjAjZona[zona];
+    let F = 0, L = 0; cts.forEach(c => { const r = rjAvalia(c, nova); F += r.F1; L += r.L1; });
+    return L - m * F;   // zero = margem igual à meta
+  };
+  const e0 = aval(0), e10 = aval(10), inc = (e10 - e0) / 10;
+  if (Math.abs(inc) < 1e-9) return null;
+  let e = -e0 / inc;
+  for (let i = 0; i < 2; i++) { const v = aval(e); const f = aval(e + 1); const s = f - v; if (Math.abs(s) < 1e-9) break; e -= v / s; }
+  return isFinite(e) && e > -90 && e < 500 ? e : null;
+}
+function rjGrupoDominante(zona) {
+  const n = { eco: 0, exp: 0 };
+  _ancBase.forEach(c => { if (c._rj && c._rj.zona === zona && c._rj.z && rjGrupo(c) !== 'out') n[rjGrupo(c)] += c.frete; });
+  return n.exp > n.eco ? 'exp' : n.eco > 0 ? 'eco' : '';
+}
+// preenche o Extra % de todas as zonas com a sugestão para o meio da meta do serviço predominante em cada uma
+function ancRjSugerirZonas() {
+  const t = rjTab(); if (!t) return;
+  rjPreparar();
+  const soSobe = document.getElementById('rj-up').checked, novo = {};
+  t.zonas.forEach(z => {
+    const g = rjGrupoDominante(z.nome); if (!g) return;
+    const meta = _rjMeta[g], e = rjSugZona(t, z.nome, g, (meta[0] + meta[1]) / 2 / 100);
+    if (e === null) return;
+    const x = rjR(soSobe ? Math.max(0, e) : e, 2); if (x) novo[z.nome] = x;
+  });
+  _rjAjZona = novo; ancRjAtualizar();
+}
+function ancRjLimparZonas() { _rjAjZona = {}; ancRjAtualizar(); }
+function ancRjAplicarZona(zona, x) { x = rjR(x, 2); if (x) _rjAjZona[zona] = x; else delete _rjAjZona[zona]; ancRjAtualizar(); }
+
 // ---------- tela ----------
 function ancRjMudou() { _rjAj.min = rjNum('rj-min'); _rjAj.exc = rjNum('rj-exc'); _rjAj.adv = rjNum('rj-adv'); _rjAj.ped = rjNum('rj-ped'); _rjAj.tde = rjNum('rj-tde'); ancRjMeta(); }
 function ancRjMeta() {
@@ -246,12 +396,12 @@ function ancRjAtualizar() { if (_ancAba === 'reaj') ancRenderReaj(); }
 
 function ancRenderReaj() {
   const box = document.getElementById('rj-res'); if (!box) return;
-  ancRjCarregar();
   const t = rjTab();
   if (!t) { box.innerHTML = '<div class="table-card" style="font-size:.84rem;color:#64748b">Importe a tabela de venda do cliente (Excel do Brudam por trecho, com a aba "Por Cidade") e a tela 147 do histórico. Depois informe o reajuste para ver o impacto.</div>'; return; }
   if (!_ancLinhas.length) { box.innerHTML = '<div class="table-card" style="font-size:.84rem;color:#64748b">Importe a tela 147 (histórico) acima para recalcular.</div>'; return; }
   rjPreparar();
   const nova = rjNovaTabela(t), { g, zonas, cont } = rjAgregar(nova);
+  _rjPct = { eco: g.eco.F0 ? (g.eco.F1 / g.eco.F0 - 1) * 100 : null, exp: g.exp.F0 ? (g.exp.F1 / g.exp.F0 - 1) * 100 : null }; rjMostrarDicaProposta();
   const R = 'text-align:right', mg = (L, F) => F ? L / F : 0, verm = v => v < 0 ? 'color:#dc2626;' : '';
   const int = v => ancFmt(Math.round(v) || 0, 0);
   const nTab = cont.ok + cont.oksem + cont.div, pc = n => nTab ? ' (' + ancFmt(n / nTab * 100, 0) + '%)' : '';
@@ -282,18 +432,29 @@ function ancRenderReaj() {
       <td style="${R}">${meta_t}</td><td>${st}</td><td style="white-space:normal">${sug}</td></tr>`;
   };
   h += `<div class="table-card" style="margin-bottom:12px;overflow-x:auto"><h3 style="margin-bottom:8px">2. Resultado atual × com o reajuste</h3>
-    <table class="anc-compacta"><thead><tr><th rowspan="2" style="vertical-align:bottom">Serviço</th><th rowspan="2" style="${R};vertical-align:bottom">CT-e</th><th colspan="3" style="text-align:center;border-left:1px solid #fff">Atual</th><th colspan="3" style="text-align:center;border-left:1px solid #fff">Com o reajuste</th><th colspan="2" style="text-align:center;border-left:1px solid #fff">Ganho</th><th rowspan="2" style="${R};vertical-align:bottom">Meta margem</th><th rowspan="2" style="vertical-align:bottom">Situação</th><th rowspan="2" style="vertical-align:bottom">Reajuste p/ chegar na meta (todos os itens)</th></tr>
+    <table class="anc-compacta"><thead><tr><th rowspan="2" style="vertical-align:bottom">Serviço</th><th rowspan="2" style="${R};vertical-align:bottom">CT-e</th><th colspan="3" style="text-align:center;border-left:1px solid #fff">Atual</th><th colspan="3" style="text-align:center;border-left:1px solid #fff">Com o reajuste</th><th colspan="2" style="text-align:center;border-left:1px solid #fff">Ganho</th><th rowspan="2" style="${R};vertical-align:bottom">Meta margem</th><th rowspan="2" style="vertical-align:bottom">Situação</th><th rowspan="2" style="vertical-align:bottom">Reajuste uniforme p/ chegar na meta (todas as zonas; veja o por zona abaixo)</th></tr>
     <tr><th style="${R}">Faturamento</th><th style="${R}">Líquido</th><th style="${R}">Margem</th><th style="${R}">Faturamento</th><th style="${R}">Líquido</th><th style="${R}">Margem</th><th style="${R}">Líquido (R$)</th><th style="${R}">Frete %</th></tr></thead><tbody>` +
     linha(RJ_GRUPOS.eco, g.eco, _rjMeta.eco, 'eco') + linha(RJ_GRUPOS.exp, g.exp, _rjMeta.exp, 'exp') + linha(RJ_GRUPOS.out, g.out, null, 'out') + linha('Total', g.total, null, 'total') +
     `</tbody></table><div style="font-size:.72rem;color:#64748b;margin-top:6px">Líquido novo = frete novo − custos (coleta, entrega, transferência, seguro, outros: não mudam) − ICMS, impostos e comissão (acompanham o frete). Não considera perda de volume com o aumento. Clique numa sugestão para aplicar o reajuste em todos os itens.</div></div>`;
 
-  // 3) por zona
+  // 3) por zona: resultado e sugestão de reajuste de cada zona (o reajuste pode ser diferente por zona)
   const zl = t.zonas.filter(z => zonas[z.nome]).sort((a, b) => zonas[b.nome].n - zonas[a.nome].n);
-  h += `<div class="table-card" style="margin-bottom:12px;overflow-x:auto"><h3 style="margin-bottom:8px">3. Por zona da tabela (reajuste extra por zona, em %)</h3><table class="anc-compacta"><thead><tr><th>Zona</th><th style="${R}">CT-e</th><th style="${R}">Fat. atual</th><th style="${R}">Margem atual</th><th style="${R}">Extra %</th><th style="${R}">Fat. novo</th><th style="${R}">Margem nova</th><th style="${R}">Ganho (R$)</th></tr></thead><tbody>` +
+  const sugZ = z => ['eco', 'exp'].map(gr => {
+    const nz = _ancBase.filter(c => c._rj && c._rj.zona === z.nome && c._rj.z && rjGrupo(c) === gr).length; if (!nz) return '';
+    const meta = _rjMeta[gr], f = (m, rot) => { const e = rjSugZona(t, z.nome, gr, m / 100); return e === null ? '' : `<a style="cursor:pointer;color:var(--primary-light);text-decoration:underline" title="Preenche o Extra % desta zona" onclick="ancRjAplicarZona(this.getAttribute('data-z'),${e.toFixed(4)})" data-z="${cadEsc(z.nome)}">${rot}: ${e > 0 ? '+' : ''}${ancFmt(e, 2)}%</a>`; };
+    return `<div><b>${RJ_GRUPOS[gr]}</b> (${nz}${nz < 5 ? ' ⚠' : ''}): ${[f(meta[0], meta[0] + '%'), f((meta[0] + meta[1]) / 2, 'meio'), f(meta[1], meta[1] + '%')].filter(Boolean).join(' · ')}</div>`;
+  }).join('');
+  h += `<div class="table-card" style="margin-bottom:12px;overflow-x:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><h3 style="margin:0">3. Por zona da tabela — reajuste de cada zona</h3>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.76rem"><label style="display:flex;align-items:center;gap:4px"><input id="rj-up" type="checkbox" ${document.getElementById('rj-up').checked ? 'checked' : ''}> só aumentar</label>
+    <button class="cad-btn" type="button" style="padding:5px 10px;font-size:.76rem" onclick="ancRjSugerirZonas()">⚡ Sugerir por zona (meio da meta)</button>
+    <button class="cad-btn" type="button" style="background:var(--gray);padding:5px 10px;font-size:.76rem" onclick="ancRjLimparZonas()">Limpar zonas</button></div></div>
+    <table class="anc-compacta"><thead><tr><th>Zona</th><th style="${R}">CT-e</th><th style="${R}">Fat. atual</th><th style="${R}">Margem atual</th><th>Sugestão de reajuste da zona para a meta (extra sobre o reajuste geral)</th><th style="${R}">Extra %</th><th style="${R}">Fat. novo</th><th style="${R}">Margem nova</th><th style="${R}">Ganho (R$)</th></tr></thead><tbody>` +
     zl.map(z => { const a = zonas[z.nome], m0 = mg(a.L0, a.F0), m1 = mg(a.L1, a.F1);
       return `<tr><td>${cadEsc(z.nome)}</td><td style="${R}">${a.n}</td><td style="${R}">${int(a.F0)}</td><td style="${R};${verm(m0)}">${ancPct(m0)}</td>
+        <td style="white-space:normal;line-height:1.25">${sugZ(z)}</td>
         <td style="${R}"><input type="text" class="rj-pct" value="${_rjAjZona[z.nome] ? String(_rjAjZona[z.nome]).replace('.', ',') : ''}" placeholder="0" onchange="ancRjZona(this.getAttribute('data-z'),this.value)" data-z="${cadEsc(z.nome)}"></td>
-        <td style="${R}">${int(a.F1)}</td><td style="${R};${verm(m1)}">${ancPct(m1)}</td><td style="${R};color:${a.L1 - a.L0 >= 0 ? '#15803d' : '#dc2626'}">${(a.L1 - a.L0 >= 0 ? '+' : '') + int(a.L1 - a.L0)}</td></tr>`; }).join('') + '</tbody></table></div>';
+        <td style="${R}">${int(a.F1)}</td><td style="${R};${verm(m1)}">${ancPct(m1)}</td><td style="${R};color:${a.L1 - a.L0 >= 0 ? '#15803d' : '#dc2626'}">${(a.L1 - a.L0 >= 0 ? '+' : '') + int(a.L1 - a.L0)}</td></tr>`; }).join('') +
+    `</tbody></table><div style="font-size:.72rem;color:#64748b;margin-top:6px">Cada zona tem o seu reajuste: a sugestão leva a margem dos CT-e daquele serviço, naquela zona, até a meta (⚠ = menos de 5 CT-e na zona: amostra pequena). O "Extra %" soma-se (multiplica) ao reajuste geral acima e entra na tabela reajustada exportada.</div></div>`;
 
   // 4) nova tabela
   h += `<div class="table-card" style="overflow-x:auto"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="margin:0">4. Tabela reajustada (valores arredondados como no Brudam)</h3><button class="cad-btn" type="button" style="background:var(--green)" onclick="ancRjExportarTabela()">📥 Exportar tabela reajustada (Excel)</button></div>
@@ -326,4 +487,104 @@ async function ancRjExportarConc() {
   const wb = window.XLSX.utils.book_new();
   window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(aoa), 'Conferencia');
   window.XLSX.writeFile(wb, 'conferencia_tabela.xlsx');
+}
+
+
+// ---------- proposta comercial (modelo .docx) ----------
+// O modelo da proposta (Word) é carregado uma vez e guardado (<projeto>_modelo_proposta). Ao gerar, os preços das tabelas
+// ECONÔMICO e EXPRESSO são multiplicados pelo % de cada serviço (padrão: o reajuste calculado na análise) e o cabeçalho é preenchido.
+const RJ_JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+const RJ_W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+function rjChaveModelo() { return `${rjProj()}_modelo_proposta`; }
+function rjB64(buf) { const u8 = new Uint8Array(buf); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function rjB64Buf(b64) { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8.buffer; }
+async function ancRjModeloCarregar() {
+  try { const m = await rjLer(rjChaveModelo(), null); _rjModelo = m && m.b64 ? m : null; } catch (e) { _rjModelo = null; }
+  rjMostrarDicaProposta();
+}
+function rjMostrarDicaProposta() {
+  const m = document.getElementById('rj-modelo-info'); if (m) m.innerHTML = _rjModelo ? `Modelo guardado: <b>${cadEsc(_rjModelo.nome)}</b>` : '<span style="color:#b45309">Nenhum modelo carregado — escolha o .docx da proposta.</span>';
+  const f = (id, v) => { const el = document.getElementById(id); if (el) el.placeholder = v === null ? 'do cálculo' : 'cálculo: ' + (v > 0 ? '+' : '') + ancFmt(v, 2) + '%'; };
+  f('rj-p-eco', _rjPct.eco); f('rj-p-exp', _rjPct.exp);
+}
+async function ancRjModeloRemover() {
+  const msg = document.getElementById('rj-prop-msg');
+  if (!_rjModelo || !confirm(`Remover o modelo "${_rjModelo.nome}" guardado?`)) return;
+  try { await rjApagar(rjChaveModelo()); _rjModelo = null; msg.style.color = '#15803d'; msg.textContent = '✔ Modelo removido.'; } catch (e) { msg.style.color = '#b91c1c'; msg.textContent = 'Erro: ' + e.message; }
+  rjMostrarDicaProposta();
+}
+async function ancRjModeloArquivo(input) {
+  const msg = document.getElementById('rj-prop-msg'), f = input.files && input.files[0]; if (!f) return;
+  try {
+    if (!window.JSZip) await mfCarregarScript(RJ_JSZIP);
+    const buf = await f.arrayBuffer(), zip = await JSZip.loadAsync(buf);
+    const xml = zip.file('word/document.xml'); if (!xml) throw new Error('não é um arquivo Word (.docx)');
+    if (!/TABELA DE FRETES/i.test(await xml.async('string'))) throw new Error('o modelo não tem a "TABELA DE FRETES" (ECONOMICO / EXPRESSO)');
+    _rjModelo = { nome: f.name, b64: rjB64(buf), em: new Date().toISOString() };
+    const onde = await rjGravar(rjChaveModelo(), _rjModelo);
+    msg.style.color = '#15803d'; msg.textContent = `✔ Modelo guardado ${onde === 'banco' ? 'no banco' : 'neste navegador'}.`;
+  } catch (e) { msg.style.color = '#b91c1c'; msg.textContent = 'Erro no modelo: ' + e.message; }
+  input.value = ''; rjMostrarDicaProposta();
+}
+// monta o .docx da proposta; pe/px = % sobre o ECONÔMICO / EXPRESSO. Devolve { blob, tabelas, celulas }
+async function rjMontarProposta(pe, px, cli) {
+  if (!window.JSZip) await mfCarregarScript(RJ_JSZIP);
+  const zip = await JSZip.loadAsync(rjB64Buf(_rjModelo.b64));
+  const doc = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'), 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('o modelo não pôde ser lido');
+  const els = (n, tag) => [...n.getElementsByTagNameNS(RJ_W, tag)], filhos = (n, tag) => [...n.childNodes].filter(x => x.localName === tag);
+  const txt = n => els(n, 't').map(x => x.textContent).join('');
+  const fmt = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const escreve = (cel, valor) => {
+    let p = filhos(cel, 'p')[0]; if (!p) { p = doc.createElementNS(RJ_W, 'w:p'); cel.appendChild(p); }
+    const ts = els(p, 't');
+    if (ts.length) { ts[0].textContent = valor; ts.slice(1).forEach(x => { x.textContent = ''; }); return; }
+    const r = doc.createElementNS(RJ_W, 'w:r'), rp = doc.createElementNS(RJ_W, 'w:rPr'), sz = doc.createElementNS(RJ_W, 'w:sz'), tt = doc.createElementNS(RJ_W, 'w:t');
+    sz.setAttributeNS(RJ_W, 'w:val', '14'); rp.appendChild(sz); r.appendChild(rp); tt.textContent = valor; r.appendChild(tt); p.appendChild(r);
+  };
+  let tabelas = 0, celulas = 0;
+  els(doc, 'tbl').forEach(tbl => {
+    filhos(tbl, 'tr').forEach(tr => {
+      const cs = filhos(tr, 'tc'), c0 = cs[0] ? txt(cs[0]).trim().toUpperCase() : '';
+      // cabeçalho do cliente: "Cliente:" e "CNPJ:" do lado direito (a partir da 4ª célula)
+      cs.forEach((c, i) => {
+        if (i < 3 || !cs[i + 1]) return;
+        const l = txt(c).trim();
+        if (l === 'Cliente:' && cli.nome) escreve(cs[i + 1], cli.nome);
+        if (l === 'CNPJ:' && cli.cnpj) escreve(cs[i + 1], cli.cnpj);
+      });
+      // linhas de preço: SERVICO | UF | REGIAO | 10kg ... >500 R$/kg | GRIS | Seguro
+      const p = /^EXPRES/.test(c0) ? px : /^ECONOM/.test(c0) ? pe : null;
+      if (p === null || cs.length < 12) return;
+      let alterou = false;
+      for (let i = 3; i <= 11; i++) {
+        const s = txt(cs[i]).trim(); if (!/^\d{1,3}(\.\d{3})*(,\d+)?$|^\d+(,\d+)?$/.test(s)) continue;
+        const v = parseFloat(s.replace(/\./g, '').replace(',', '.')); if (!isFinite(v)) continue;
+        escreve(cs[i], fmt(Math.round(v * (1 + p / 100) * 100) / 100)); celulas++; alterou = true;
+      }
+      if (alterou) { tabelas++; }
+    });
+  });
+  if (cli.validade) els(doc, 't').filter(x => /^Validade:/.test(x.textContent.trim())).forEach(x => { x.textContent = 'Validade: ate ' + cli.validade; });
+  zip.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + new XMLSerializer().serializeToString(doc).replace(/^<\?xml[^>]*\?>\s*/, ''));
+  const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
+  return { blob, linhas: tabelas, celulas };
+}
+async function ancRjGerarProposta() {
+  const msg = document.getElementById('rj-prop-msg'), q = id => document.getElementById(id);
+  const erro = s => { msg.style.color = '#b91c1c'; msg.textContent = s; };
+  if (!_rjModelo) return erro('Carregue primeiro o modelo da proposta (.docx).');
+  const num = (id, calc) => { const v = freteNum(q(id).value); return v === null ? calc : v; };
+  const pe = num('rj-p-eco', _rjPct.eco), px = num('rj-p-exp', _rjPct.exp);
+  if (pe === null || px === null) return erro('Informe o % do Econômico e do Expresso (ou abra uma análise com os dois serviços para usar o do cálculo).');
+  const d = q('rj-p-val').value, validade = d ? d.split('-').reverse().join('/') : '';
+  const cli = { nome: q('rj-p-cli').value.trim(), cnpj: q('rj-p-cnpj').value.trim(), validade };
+  try {
+    msg.style.color = '#64748b'; msg.textContent = 'Gerando a proposta...';
+    const r = await rjMontarProposta(pe, px, cli);
+    const nome = 'Proposta_Comercial_' + (cli.nome || (rjTab() && rjTab().nome) || 'cliente').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') + '_' + new Date().toISOString().slice(0, 10) + '.docx';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = nome; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    msg.style.color = '#15803d'; msg.textContent = `✔ Proposta gerada (${nome}): ${r.linhas} linhas de preço reajustadas — Econômico ${pe > 0 ? '+' : ''}${ancFmt(pe, 2)}% · Expresso ${px > 0 ? '+' : ''}${ancFmt(px, 2)}%.`;
+  } catch (e) { erro('Erro ao gerar a proposta: ' + e.message); }
 }

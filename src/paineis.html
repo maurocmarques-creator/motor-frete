@@ -242,9 +242,9 @@
         <select id="rj-sel" onchange="ancRjSelecionar(this.value)" style="min-width:260px"></select>
         <label class="cad-btn" style="display:inline-block;background:var(--primary-light);padding:6px 12px;font-size:.78rem">Importar tabela (Excel do Brudam, com a aba Por Cidade)
           <input type="file" accept=".xlsx,.xls" style="display:none" onchange="ancRjImportar(this)"></label>
-        <input id="rj-nome" type="text" placeholder="Nome da tabela / cliente" style="min-width:220px" onchange="ancRjNome(this.value)">
-        <button class="cad-btn" type="button" onclick="ancRjSalvar()">💾 Salvar tabela</button>
-        <button class="cad-btn" type="button" style="background:#b91c1c" onclick="ancRjExcluir()">Excluir</button>
+        <input id="rj-nome" type="text" placeholder="Nome da análise (tabela / cliente)" style="min-width:220px" onchange="ancRjNome(this.value)">
+        <button class="cad-btn" type="button" onclick="ancRjSalvar()" title="Guarda a tabela, o histórico (tela 147), o frete mínimo, as minutas desmarcadas, os filtros e o reajuste. Depois abre pelo menu Análise de Tabela, sem importar nada.">💾 Salvar análise</button>
+        <button class="cad-btn" type="button" style="background:#b91c1c" onclick="ancRjExcluir()">Excluir análise</button>
       </div>
       <div id="rj-info" style="font-size:.76rem;color:#64748b;margin-top:6px"></div>
     </div>
@@ -269,7 +269,26 @@
         <label style="font-size:.78rem;display:flex;align-items:center;gap:5px"><input id="rj-fm" type="checkbox" checked onchange="ancAplicar()"> Incluir frete mínimo</label>
       </div>
     </div>
+    <input id="rj-up" type="checkbox" checked style="display:none">
     <div id="rj-res"></div>
+    <div class="table-card" style="margin-top:12px" id="rj-prop">
+      <h3 style="margin-bottom:8px">5. Gerar proposta comercial</h3>
+      <div style="font-size:.78rem;color:#64748b;margin-bottom:8px">Usa o modelo Word da proposta: os preços das tabelas <b>ECONÔMICO</b> e <b>EXPRESSO</b> são multiplicados pelo % de cada serviço (em branco = o reajuste calculado acima) e o cabeçalho do cliente é preenchido.</div>
+      <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px">
+        <div><label style="font-size:.7rem;color:#64748b;display:block">Modelo da proposta (.docx)</label><input type="file" accept=".docx" onchange="ancRjModeloArquivo(this)" style="font-size:.78rem"></div>
+        <div id="rj-modelo-info" style="font-size:.78rem"></div>
+        <button class="cad-btn" type="button" style="background:var(--gray);padding:5px 10px;font-size:.76rem" onclick="ancRjModeloRemover()">Remover modelo</button>
+      </div>
+      <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+        <div><label style="font-size:.7rem;color:#64748b;display:block">Cliente</label><input id="rj-p-cli" type="text" style="width:220px"></div>
+        <div><label style="font-size:.7rem;color:#64748b;display:block">CNPJ</label><input id="rj-p-cnpj" type="text" style="width:150px"></div>
+        <div><label style="font-size:.7rem;color:#64748b;display:block">Validade</label><input id="rj-p-val" type="date"></div>
+        <div><label style="font-size:.7rem;color:#64748b;display:block">Econômico %</label><input id="rj-p-eco" type="text" class="rj-pct" style="width:120px"></div>
+        <div><label style="font-size:.7rem;color:#64748b;display:block">Expresso %</label><input id="rj-p-exp" type="text" class="rj-pct" style="width:120px"></div>
+        <button class="cad-btn" type="button" onclick="ancRjGerarProposta()">📄 Gerar proposta (.docx)</button>
+      </div>
+      <div id="rj-prop-msg" style="font-size:.78rem;margin-top:8px"></div>
+    </div>
   </div>
   <div class="table-card" style="margin-bottom:12px" id="anc-sec-estat">
     <h3 style="margin-bottom:8px">Custo por kg — análise estatística</h3>
