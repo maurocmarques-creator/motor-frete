@@ -1,4 +1,4 @@
-/*! Motor de Frete v1.8.5 — PortoEx — gerado em 18/12/2026 13:26 por build.py (nao editar: mude src/ e rode o build) */
+/*! Motor de Frete v1.8.6 — PortoEx — gerado em 18/12/2026 13:45 por build.py (nao editar: mude src/ e rode o build) */
 (function () {
 'use strict';
 
@@ -6,7 +6,7 @@
 // nucleo.js — Motor de Frete: configuracao, banco (Supabase), permissao e utilidades.
 // Primeiro arquivo do pacote; os demais usam estas funcoes/variaveis globais.
 
-const MF = { cfg: {}, versao: '1.8.5', build: '18/12/2026 13:26', linhasCache: null };
+const MF = { cfg: {}, versao: '1.8.6', build: '18/12/2026 13:45', linhasCache: null };
 // Endereco deste script (dist/motor-frete.js): arquivos de apoio, como cidaten-trechos.json, ficam na mesma pasta.
 const MF_SCRIPT_URL = (document.currentScript && document.currentScript.src) || '';
 
@@ -2830,7 +2830,7 @@ async function ancLerArquivo(arquivo) {   // devolve as linhas com .arquivo = no
       cliente: String(g(r, 'CLIENTE TOMADOR') || '').trim(), servico: String(g(r, 'SERVICO') || '').trim(),
       tipo: String(g(r, 'TIPO CTE') || '').trim(), destino: String(g(r, 'DESTINO') || '').trim(),
       nf: ancNum(g(r, 'VALOR NF')), frete: ancNum(g(r, 'FRETE')), peso: ancNum(g(r, 'PESO')),
-      icms: ancNum(g(r, 'ICMS/ISS')), imposto: ancNum(g(r, 'IMPOSTO')), comis: ancNum(g(r, 'COMIS')), lucro: ancNum(g(r, 'LUCRO LIQ')),
+      icms: ancNum(g(r, 'ICMS/ISS')), imposto: ancNum(g(r, ix('IMPOSTO') >= 0 ? 'IMPOSTO' : 'IMPOSTO (CBS)')), ibs: ancNum(g(r, 'IBS')), comis: ancNum(g(r, 'COMIS')), lucro: ancNum(g(r, 'LUCRO LIQ')),
       custos: { coleta: ancNum(g(r, 'CUSTO COLETA')), entrega: ancNum(g(r, 'CUSTO ENTREGA')), transf: ancNum(g(r, 'CUSTO TRANSF')),
         seguro: ancNum(g(r, 'SEGURO')), outros: ancNum(g(r, 'OUTROS')), difal: ancNum(g(r, 'DIFAL')), desp: ancNum(g(r, 'C.DESPACHO')) },
       resp: { coleta: String(g(r, 'RESP. COLETA') || '').trim(), entrega: String(g(r, 'RESP. ENTREGA') || '').trim(), transf: String(g(r, 'RESP. TRANSF') || '').trim() },
@@ -3855,9 +3855,9 @@ function dtNum(id, pad) { const el = document.getElementById(id); const v = el ?
 // F = frete cobrado (com ICMS por dentro), como na tela 147. Q = parâmetros da tributação.
 function dtCalc(c, F, Q) {
   const fr = c.frete, a = fr ? c.icms / fr : 0, ti = fr ? c.imposto / fr : 0, tc = fr ? c.comis / fr : 0;
-  const fixo = fr - c.lucro - c.icms - c.imposto - c.comis;                 // custos operacionais do CT-e (coleta, entrega, transferência, seguro e outros)
   const k = c.custos, coleta = k.coleta, entrega = k.entrega, transf = k.transf, seguro = k.seguro;
-  const outros = fixo - coleta - entrega - transf - seguro;                  // difal, despacho, outros e ajustes
+  const outros = k.outros + k.difal + k.desp;                                 // colunas OUTROS + DIFAL + C.DESPACHO da tela 147
+  const fixo = coleta + entrega + transf + seguro + outros;                  // custos operacionais do CT-e, direto das colunas da 147 (sem impostos)
   const rc = Q.cbs * (1 - Q.red / 100) / 100, ri = Q.ibs * (1 - Q.red / 100) / 100;
   const aI = a * Q.icmsRest / 100;                                            // ICMS que ainda existe no ano
   // modo 1 = mantém o frete final de hoje (o valor do serviço encolhe para caber os tributos); modo 0 = soma IBS/CBS por fora (cliente paga mais)
@@ -3935,7 +3935,7 @@ function dtDreLinhas(Q) {
     { campo: '(−) Entrega', f: '', k: 'entrega', neg: true },
     { campo: '(−) Transferência', f: '', k: 'transf', neg: true },
     { campo: '(−) Seguro (custo)', f: '', k: 'seguro', neg: true },
-    { campo: '(−) Outros (difal, despacho e ajustes)', f: 'custo total operacional − itens acima', k: 'outros', neg: true },
+    { campo: '(−) Outros (difal, despacho e ajustes)', f: 'colunas OUTROS + DIFAL + C.DESPACHO da tela 147', k: 'outros', neg: true },
     { campo: '(−) Comissão', f: 'alíquota de comissão do CT-e × frete (sem IBS/CBS); resultado antes da comissão negativo = comissão zero', k: 'com', neg: true },
     { campo: '= Total de custos', f: '', k: 'custos', neg: true, fin: true },
     { sec: 'Resultado' },
