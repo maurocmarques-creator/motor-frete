@@ -1,4 +1,4 @@
-/*! Motor de Frete v1.8.8 — PortoEx — gerado em 21/12/2026 17:46 por build.py (nao editar: mude src/ e rode o build) */
+/*! Motor de Frete v1.8.9 — PortoEx — gerado em 21/12/2026 17:51 por build.py (nao editar: mude src/ e rode o build) */
 (function () {
 'use strict';
 
@@ -6,7 +6,7 @@
 // nucleo.js — Motor de Frete: configuracao, banco (Supabase), permissao e utilidades.
 // Primeiro arquivo do pacote; os demais usam estas funcoes/variaveis globais.
 
-const MF = { cfg: {}, versao: '1.8.8', build: '21/12/2026 17:46', linhasCache: null };
+const MF = { cfg: {}, versao: '1.8.9', build: '21/12/2026 17:51', linhasCache: null };
 // Endereco deste script (dist/motor-frete.js): arquivos de apoio, como cidaten-trechos.json, ficam na mesma pasta.
 const MF_SCRIPT_URL = (document.currentScript && document.currentScript.src) || '';
 
@@ -3868,7 +3868,8 @@ function dtCalc(c, F, Q) {
   else { bc = B / (1 - aI); icms = bc * aI; fat = bc + cbs + ibs; }
   const pcv = fat * Q.imp / 100;                                              // impostos: % informado na tela × faturamento total (cada coluna usa o seu)
   const cpp = fat * Q.cpp / 100;
-  const cred = (entrega + transf) * Q.cred / 100;                             // crédito de IBS+CBS: (custo de transferência + custo de entrega) × alíquota de crédito
+  const tb = entrega + transf;                                                // base do crédito
+  const cred = tb * Q.cred / 100;                             // crédito de IBS+CBS: (custo de transferência + custo de entrega) × alíquota de crédito
   const ded = icms + cbs + ibs + pcv + cpp;
   const rl = fat - ded + cred;                                                // receita líquida
   const comRaw = tc * (fat - cbs - ibs);                                      // comissão: mesma base do frete de hoje
@@ -3876,9 +3877,9 @@ function dtCalc(c, F, Q) {
   const custos = fixo + com;
   const pre = rl - custos;
   const ir = pre > 0 ? pre * Q.ir / 100 : 0;
-  return { F, a, ti, tc, B, rc, ri, cbs, ibs, aI, bc, fat, icms, pcv, cpp, ded, cred, rl, coleta, entrega, transf, seguro, outros, fixo, com, custos, pre, ir, fin: pre - ir };
+  return { F, a, ti, tc, B, rc, ri, cbs, ibs, aI, bc, fat, icms, pcv, cpp, ded, cred, tb, rl, coleta, entrega, transf, seguro, outros, fixo, com, custos, pre, ir, fin: pre - ir };
 }
-const DT_CAMPOS = ['F', 'B', 'cbs', 'ibs', 'icms', 'fat', 'pcv', 'cpp', 'ded', 'cred', 'rl', 'coleta', 'entrega', 'transf', 'seguro', 'outros', 'fixo', 'com', 'custos', 'pre', 'ir', 'fin'];
+const DT_CAMPOS = ['F', 'B', 'bc', 'tb', 'cbs', 'ibs', 'icms', 'fat', 'pcv', 'cpp', 'ded', 'cred', 'rl', 'coleta', 'entrega', 'transf', 'seguro', 'outros', 'fixo', 'com', 'custos', 'pre', 'ir', 'fin'];
 const dtQHoje = () => ({ ..._dtP, cbs: 0, ibs: 0, red: 0, modo: 0, icmsRest: 100, imp: _dtP.impH, ir: _dtP.irH, cred: 0 });
 
 // ---------- dados ----------
@@ -3914,23 +3915,23 @@ function dtDreLinhas(Q) {
   const pc = n => ancFmt(n, 2) + '%';
   const rc = Q.cbs * (1 - Q.red / 100), ri = Q.ibs * (1 - Q.red / 100);
   return [
-    { sec: 'Receita' },
+    { sec: 'Receita — a coluna % mostra a alíquota de cada tributo (CBS e IBS sobre o serviço; ICMS sobre a base do ICMS)' },
     { campo: 'Frete cobrado (tela 147, com ICMS por dentro)', f: 'valor total do CT-e', k: 'F', semPct: false },
-    { campo: 'Valor do serviço (sem tributos)', f: Q.modo ? 'mantém o frete de hoje: o serviço encolhe para caber CBS, IBS e ICMS' : 'frete × (1 − alíquota de ICMS do CT-e)', k: 'B' },
-    { campo: 'CBS (por fora)', f: `valor do serviço × ${pc(rc)}`, k: 'cbs' },
-    { campo: 'IBS (por fora)', f: `valor do serviço × ${pc(ri)}`, k: 'ibs' },
-    { campo: 'ICMS (por dentro)', f: Q.icmsInc ? `(serviço + CBS + IBS) ÷ (1 − ICMS) × ICMS · ICMS do CT-e × ${ancFmt(Q.icmsRest, 0)}% que resta` : `base do ICMS (serviço ÷ (1 − ICMS), sem CBS/IBS) × ICMS · ICMS do CT-e × ${ancFmt(Q.icmsRest, 0)}% que resta`, k: 'icms' },
+    { campo: 'Valor do serviço (sem tributos)', f: Q.modo ? 'mantém o frete de hoje: o serviço encolhe para caber CBS, IBS e ICMS' : 'frete × (1 − alíquota de ICMS do CT-e)', k: 'B', semPct: true },
+    { campo: 'CBS (por fora)', f: `valor do serviço × ${pc(rc)}`, k: 'cbs', taxa: ['cbs', 'B'] },
+    { campo: 'IBS (por fora)', f: `valor do serviço × ${pc(ri)}`, k: 'ibs', taxa: ['ibs', 'B'] },
+    { campo: 'ICMS (por dentro)', f: Q.icmsInc ? `(serviço + CBS + IBS) ÷ (1 − ICMS) × ICMS · ICMS do CT-e × ${ancFmt(Q.icmsRest, 0)}% que resta` : `base do ICMS (serviço ÷ (1 − ICMS), sem CBS/IBS) × ICMS · ICMS do CT-e × ${ancFmt(Q.icmsRest, 0)}% que resta`, k: 'icms', taxa: ['icms', 'bc'] },
     { campo: 'FATURAMENTO TOTAL', f: Q.icmsInc ? '(serviço + CBS + IBS) ÷ (1 − ICMS)' : 'base do ICMS (serviço ÷ (1 − ICMS)) + CBS + IBS por fora', k: 'fat', fin: true },
-    { sec: 'Deduções da receita' },
-    { campo: '(−) ICMS', f: '', k: 'icms', neg: true },
-    { campo: '(−) CBS', f: '', k: 'cbs', neg: true },
-    { campo: '(−) IBS', f: '', k: 'ibs', neg: true },
+    { sec: 'Deduções da receita — a coluna % mostra a alíquota de cada tributo (só o total é % do faturamento)' },
+    { campo: '(−) ICMS', f: 'alíquota sobre a base do ICMS', k: 'icms', neg: true, taxa: ['icms', 'bc'] },
+    { campo: '(−) CBS', f: 'alíquota sobre o valor do serviço', k: 'cbs', neg: true, taxa: ['cbs', 'B'] },
+    { campo: '(−) IBS', f: 'alíquota sobre o valor do serviço', k: 'ibs', neg: true, taxa: ['ibs', 'B'] },
     { campo: '(−) Impostos (% informado)', f: 'faturamento total × % de impostos informado na tela (Hoje e Nova tributação têm o seu)', k: 'pcv', neg: true },
     { campo: '(−) CPP', f: `faturamento × ${pc(Q.cpp)}`, k: 'cpp', neg: true },
     { campo: '= Total de deduções', f: '', k: 'ded', neg: true, fin: true },
-    { campo: '(+) Créditos de IBS/CBS', f: `(custo de transferência + custo de entrega) × ${ancFmt(Q.cred, 2)}% (IBS e CBS)`, k: 'cred' },
+    { campo: '(+) Créditos de IBS/CBS', f: `(custo de transferência + custo de entrega) × ${ancFmt(Q.cred, 2)}% (IBS e CBS)`, k: 'cred', taxa: ['cred', 'tb'] },
     { campo: '= RECEITA LÍQUIDA', f: 'faturamento − deduções + créditos', k: 'rl', fin: true },
-    { sec: 'Custos operacionais (do CT-e na tela 147, sem tributos)' },
+    { sec: 'Custos operacionais (do CT-e na tela 147, sem tributos) — % sobre o faturamento total' },
     { campo: '(−) Coleta', f: '', k: 'coleta', neg: true },
     { campo: '(−) Entrega', f: '', k: 'entrega', neg: true },
     { campo: '(−) Transferência', f: '', k: 'transf', neg: true },
@@ -3938,7 +3939,7 @@ function dtDreLinhas(Q) {
     { campo: '(−) Outros (difal, despacho e ajustes)', f: 'colunas OUTROS + DIFAL + C.DESPACHO da tela 147', k: 'outros', neg: true },
     { campo: '(−) Comissão', f: 'alíquota de comissão do CT-e × frete (sem IBS/CBS); resultado antes da comissão negativo = comissão zero', k: 'com', neg: true },
     { campo: '= Total de custos', f: '', k: 'custos', neg: true, fin: true },
-    { sec: 'Resultado' },
+    { sec: 'Resultado — % sobre o faturamento total' },
     { campo: '= RESULTADO ANTES DO IRPJ+CSLL', f: 'receita líquida − custos', k: 'pre', fin: true },
     { campo: '(−) IRPJ + CSLL', f: `só se o resultado antes for positivo: × ${ancFmt(Q.ir, 1)}% na Nova tributação (Hoje: ${ancFmt(Q.irH, 1)}%, pois o imposto de hoje já inclui o IR); negativo = zero; no conjunto, sobre o resultado total`, k: 'ir', neg: true },
     { campo: '= RESULTADO FINAL', f: 'resultado antes − IRPJ+CSLL', k: 'fin', fin: true },
@@ -3956,7 +3957,7 @@ function dtTabelaDre(rs, Q, cls) {
     const cel = (r, i) => {
       let t, p = '';
       if (l.razao) { t = r[l.razao[1]] ? ancFmt(r[l.razao[0]] / r[l.razao[1]] * 100, 2) + '%' : '—'; }
-      else { const v = (l.neg ? -1 : 1) * val(r, l.k); t = fmtV(v); p = r.fat ? ancFmt(val(r, l.k) / r.fat * 100, 2) + '%' : ''; if (l.neg && l.k !== 'icms' && v === 0) t = '0,00'; }
+      else { const v = (l.neg ? -1 : 1) * val(r, l.k); t = fmtV(v); p = l.semPct ? '' : l.taxa ? (r[l.taxa[1]] ? ancFmt(r[l.taxa[0]] / r[l.taxa[1]] * 100, 2) + '%' : '') : r.fat ? ancFmt(val(r, l.k) / r.fat * 100, 2) + '%' : ''; if (l.neg && l.k !== 'icms' && v === 0) t = '0,00'; }
       const cor = (!l.razao && l.fin && /RESULTADO|ANTES/.test(l.campo)) ? `color:${(l.neg ? -1 : 1) * val(r, l.k) >= 0 ? '#15803d' : '#dc2626'};` : (l.razao ? `color:${r.fin >= 0 ? '#15803d' : '#dc2626'};` : '');
       return `<td style="${R};${cor}${i ? 'border-left:1px solid #e2e8f0;' : 'border-left:1px solid #e2e8f0;'}${l.fin ? 'font-weight:700' : ''}">${t}</td><td style="${R};color:#64748b;font-size:.72rem">${p}</td>`;
     };
