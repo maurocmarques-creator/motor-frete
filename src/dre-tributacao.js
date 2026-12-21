@@ -23,14 +23,14 @@ const DT_PRESETS = {
   a2032: { rot: '2032: IBS 40% · ICMS 60%', cbs: DT_REF.cbs, ibs: DT_REF.ibs * 0.4, icmsRest: 60 },
   a2033: { rot: '2033: regime pleno (IBS 100%, sem ICMS)', cbs: DT_REF.cbs, ibs: DT_REF.ibs, icmsRest: 0 },
 };
-const DT_DEF = { preset: 'a2027', cbs: DT_PRESETS.a2027.cbs, ibs: DT_PRESETS.a2027.ibs, red: 0, modo: 1, icmsRest: 100, icmsInc: 1, imp: 15, impH: 26, cpp: 0.9, ir: 34, irH: 0, cred: 10.5 };
+const DT_DEF = { preset: 'a2027', cbs: DT_PRESETS.a2027.cbs, ibs: DT_PRESETS.a2027.ibs, red: 0, modo: 1, icmsRest: 100, icmsInc: 0, imp: 15, impH: 26, cpp: 0.9, ir: 34, irH: 0, cred: 10.5 };
 let _dtP = { ...DT_DEF };
 let _dtIniciou = false;
 let _dtLinhas = [];     // linhas calculadas { c, F0, F1, h, a, b }
 let _dtPg = 0;
 const DT_PG = 100;
 
-function dtChave() { return 'mf_dre_trib5_' + ((MF.cfg && MF.cfg.projeto) || 'motor'); }
+function dtChave() { return 'mf_dre_trib6_' + ((MF.cfg && MF.cfg.projeto) || 'motor'); }
 function dtSalvar() { try { localStorage.setItem(dtChave(), JSON.stringify(_dtP)); } catch (e) { /* sem armazenamento */ } }
 function dtNum(id, pad) { const el = document.getElementById(id); const v = el ? freteNum(el.value) : null; return v === null ? pad : v; }
 
@@ -102,8 +102,8 @@ function dtDreLinhas(Q) {
     { campo: 'Valor do serviço (sem tributos)', f: Q.modo ? 'mantém o frete de hoje: o serviço encolhe para caber CBS, IBS e ICMS' : 'frete × (1 − alíquota de ICMS do CT-e)', k: 'B' },
     { campo: 'CBS (por fora)', f: `valor do serviço × ${pc(rc)}`, k: 'cbs' },
     { campo: 'IBS (por fora)', f: `valor do serviço × ${pc(ri)}`, k: 'ibs' },
-    { campo: 'ICMS (por dentro)', f: Q.icmsInc ? `(serviço + CBS + IBS) ÷ (1 − ICMS) × ICMS · ICMS do CT-e × ${ancFmt(Q.icmsRest, 0)}% que resta` : `serviço ÷ (1 − ICMS) × ICMS · ICMS do CT-e × ${ancFmt(Q.icmsRest, 0)}% que resta`, k: 'icms' },
-    { campo: 'FATURAMENTO TOTAL', f: Q.icmsInc ? '(serviço + CBS + IBS) ÷ (1 − ICMS)' : 'serviço ÷ (1 − ICMS) + CBS + IBS', k: 'fat', fin: true },
+    { campo: 'ICMS (por dentro)', f: Q.icmsInc ? `(serviço + CBS + IBS) ÷ (1 − ICMS) × ICMS · ICMS do CT-e × ${ancFmt(Q.icmsRest, 0)}% que resta` : `base do ICMS (serviço ÷ (1 − ICMS), sem CBS/IBS) × ICMS · ICMS do CT-e × ${ancFmt(Q.icmsRest, 0)}% que resta`, k: 'icms' },
+    { campo: 'FATURAMENTO TOTAL', f: Q.icmsInc ? '(serviço + CBS + IBS) ÷ (1 − ICMS)' : 'base do ICMS (serviço ÷ (1 − ICMS)) + CBS + IBS por fora', k: 'fat', fin: true },
     { sec: 'Deduções da receita' },
     { campo: '(−) ICMS', f: '', k: 'icms', neg: true },
     { campo: '(−) CBS', f: '', k: 'cbs', neg: true },
